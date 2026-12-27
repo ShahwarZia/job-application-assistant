@@ -31,3 +31,8 @@ test('the menu says that this is the demo', async ({ page, isMobile }) => {
   const text = isMobile ? 'Demo' : 'Demo: fictional person, recorded letters from a small AI model'
   await expect(page.getByText(text, { exact: true }).filter({ visible: true })).toBeVisible()
 })
+
+test('nothing bounces at the edges of the page', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveCSS('overscroll-behavior', 'none')
+})

@@ -61,6 +61,12 @@
 @layer base {
   body { line-height: 1.35; }
 
+  /*
+   * Nothing bounces: past the end of an area, the browser would pull the whole app along,
+   * with the menu. And a swipe to the side would go back to the last page.
+   */
+  * { overscroll-behavior: none; }
+
   /* Windows draws wide white scrollbars. These are thin and let the shade through. */
   * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
 }
