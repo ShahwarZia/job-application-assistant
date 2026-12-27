@@ -37,8 +37,11 @@ defineSlots<{ sheet: () => unknown, default?: () => unknown }>()
       </h2>
       <PencilArrow v-if="!last" class="-mr-6 mt-1 hidden desk:flex" />
     </div>
-    <!-- One drawing for both sizes: on a phone it is only smaller. -->
-    <div aria-hidden="true" class="relative col-start-3 row-span-2 row-start-1 h-82 w-58 max-w-none [zoom:0.302] desk:mt-3.5 desk:w-full desk:max-w-58 desk:[zoom:1]">
+    <!--
+      One drawing for all sizes: its parts are measured in cqw, a hundredth of the sheet's
+      width. On a wide but low window the sheet gets shorter, so the text below stays visible.
+    -->
+    <div aria-hidden="true" class="@container relative col-start-3 row-span-2 row-start-1 mb-5 aspect-[232/328] w-full self-start desk:mt-3.5 desk:mb-0 desk:max-h-[max(15rem,calc(100dvh-var(--around-sheet)))]">
       <slot name="sheet" />
     </div>
     <div class="col-start-2 row-start-2 pb-7.5 text-[15px] text-soft desk:mt-5 desk:pb-0 desk:text-[16px]">
