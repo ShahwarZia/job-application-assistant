@@ -5,6 +5,9 @@ const URL = 'http://127.0.0.1:3001' // the demo, never your own app on port 3000
 export default defineConfig({
   testDir: 'tests',
   forbidOnly: !!process.env.CI,
+  // More browsers at once can fill the memory of WSL. Then everything gets so slow that
+  // tests fail without a mistake in the app.
+  workers: 2,
   use: { baseURL: URL, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 832 } } },
