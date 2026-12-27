@@ -1,0 +1,66 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "@fontsource-variable/sofia-sans";
+@import "@fontsource/sofia-sans-extra-condensed/800.css";
+@import "@fontsource/source-sans-3/400.css";
+@import "@fontsource/source-sans-3/600.css";
+
+/* The look of the whole app. A colour, a font or a shade is changed only here. */
+@theme static {
+  /* From here on four columns fit next to the menu. Below it, the app looks as on a phone. */
+  --breakpoint-desk: 71rem;
+
+  --font-sans: "Sofia Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sofia Sans Extra Condensed", Impact, sans-serif;
+  --font-letter: "Source Sans 3", ui-sans-serif, sans-serif;
+
+  /* One green from light to dark: the ground, then one shade for each step. */
+  --color-ground: #e6ebe3;
+  --color-found: #d9e2d4;
+  --color-writing: #c9d5c2;
+  --color-you: #b7c7ae;
+  --color-approved: #a4b69a;
+
+  --color-paper: #ffffff;
+  --color-ink: #10140f;
+  --color-soft: #394036; /* the second text colour, readable on every shade */
+  --color-line: #8b9686;
+
+  /* The drawings of the first start page: a sheet of paper, and a stack of job ads. */
+  --color-sheet: #f1f4ef;
+  --color-sheet-line: #a7afa3;
+  --color-sheet-mark: #6f7b69;
+  --color-stack-back: #c3cdbd;
+  --color-stack-middle: #cbd4c6;
+  --color-stack-front: #d4dccf;
+  --color-stack-title: #a9b5a2;
+  --color-stack-text: #b9c4b3;
+
+  /* The green pencil: what the app marks, and what you can press. */
+  --color-pencil-50: #eef7f1;
+  --color-pencil-100: #d5ecdd;
+  --color-pencil-200: #aedabf;
+  --color-pencil-300: #7dc299;
+  --color-pencil-400: #42a56d;
+  --color-pencil-500: #0a7a3f;
+  --color-pencil-600: #086a36;
+  --color-pencil-700: #0a562e;
+  --color-pencil-800: #0b4426;
+  --color-pencil-900: #0a3820;
+  --color-pencil-950: #041f11;
+}
+
+:root {
+  --ui-primary: var(--color-pencil-500);
+  --ui-bg: var(--color-ground);
+  --ui-text: var(--color-ink);
+  --ui-text-muted: var(--color-soft);
+  --ui-radius: 0.25rem;
+}
+
+@layer base {
+  body { line-height: 1.35; }
+
+  /* Windows draws wide white scrollbars. These are thin and let the shade through. */
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+}
