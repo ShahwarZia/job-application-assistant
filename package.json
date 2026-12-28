@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "from-api": "uvx --python 3.14 --from git+https://github.com/ShahwarZia/cover-letter-agent@v0.1.0",
+    "from-api": "uvx --python 3.14 --from git+https://github.com/ShahwarZia/cover-letter-agent@v0.2.0",
     "api": "pnpm from-api cover-letter serve",
     "start": "nuxt build && concurrently --kill-others --names api,page \"pnpm api\" \"node scripts/serve.mjs\"",
     "demo": "nuxt build && concurrently --kill-others --names api,page \"pnpm api --demo --port 8001\" \"node --env-file=.env.demo scripts/serve.mjs\"",
@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
     "test": "playwright test",
+    "test:unit": "vitest run",
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "eslint": "^10.0.0",
     "openapi-typescript": "^7.13.0",
     "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.4.5"
   }
 }

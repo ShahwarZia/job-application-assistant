@@ -10,5 +10,14 @@ export default defineAppConfig({
       ],
       defaultVariants: { size: 'xl' },
     },
+    toast: {
+      slots: {
+        root: 'bg-ink ring-0 shadow-none py-3 pl-5 pr-3',
+        title: 'text-base font-normal text-paper',
+        description: 'text-paper/75',
+        progress: 'hidden',
+        close: 'text-paper/75 hover:text-paper',
+      },
+    },
   },
 })

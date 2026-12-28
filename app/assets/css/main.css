@@ -25,11 +25,17 @@
   --color-ink: #10140f;
   --color-soft: #394036; /* the second text colour, readable on every shade */
   --color-line: #8b9686;
+  --color-nothing: #66725f; /* the 0 of an empty step on a phone */
+
+  /* The text of a letter, as in the PDF. */
+  --color-letter: #1a1a1a;
+  --color-letter-soft: #595959;
 
   /* The drawings of the first start page: a sheet of paper, and a stack of job ads. */
   --color-sheet: #f1f4ef;
   --color-sheet-line: #a7afa3;
   --color-sheet-mark: #6f7b69;
+  --color-ad: #f3f6f1; /* the small page of a job ad, so it looks different from a letter */
   --color-stack-back: #c3cdbd;
   --color-stack-middle: #cbd4c6;
   --color-stack-front: #d4dccf;
@@ -48,6 +54,9 @@
   --color-pencil-800: #0b4426;
   --color-pencil-900: #0a3820;
   --color-pencil-950: #041f11;
+
+  /* The wide column lies above the others. */
+  --shadow-column: 0 0 34px rgb(16 20 15 / 0.22);
 }
 
 :root {
@@ -56,6 +65,24 @@
   --ui-text: var(--color-ink);
   --ui-text-muted: var(--color-soft);
   --ui-radius: 0.25rem;
+  --pencil: 3px; /* how thick the pencil marks a text. A small page needs more. */
+}
+
+/* A German job title can be one word that is wider than its column. Needs lang="de". */
+@utility job-title {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* The pencil marks words in a text: a line for what is good, a wave for what is wrong. */
+@utility pencil-line {
+  text-decoration: underline var(--pencil) var(--color-pencil-500);
+  text-underline-offset: 4px;
+}
+@utility pencil-wave {
+  text-decoration: underline wavy calc(var(--pencil) * 0.7) var(--color-pencil-500);
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
 }
 
 @layer base {

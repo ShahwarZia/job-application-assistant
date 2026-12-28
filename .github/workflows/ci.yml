@@ -37,6 +37,9 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
+      - name: Unit tests
+        run: pnpm test:unit
+
       - name: Types of the API are up to date
         run: pnpm types && git diff --exit-code app/types/api.d.ts
 

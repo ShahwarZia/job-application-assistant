@@ -3,6 +3,7 @@ import { useMediaQuery } from '@vueuse/core'
 
 /** The menu on the left. It can be small, and the browser remembers that. */
 const { setup, incomplete } = useSetup()
+const { columns } = useBoard()
 
 // Without a choice of yours, the menu is small when the board needs the room.
 const choice = useCookie<'small' | 'wide' | undefined>('menu', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
@@ -17,6 +18,7 @@ const small = computed(() => choice.value ? choice.value === 'small' : !hasRoom.
       class="relative grid size-12 place-items-center hover:text-primary" :class="isOpen(page.to, $route.path) ? 'text-ink' : 'text-soft'"
     >
       <PageIcon :page="page" :open="isOpen(page.to, $route.path)" />
+      <WaitingLetters v-if="page.to === '/letters'" :count="columns.you.length" class="absolute top-0 right-0.5 text-base/tight" />
       <PencilUnderline v-if="isOpen(page.to, $route.path)" short class="absolute -bottom-px h-2 w-10" />
     </NuxtLink>
     <button type="button" aria-label="Show menu" class="mt-auto grid size-12 cursor-pointer place-items-center text-soft hover:text-primary" @click="choice = 'wide'">
@@ -31,6 +33,7 @@ const small = computed(() => choice.value ? choice.value === 'small' : !hasRoom.
       class="relative flex min-h-11.5 items-center text-[19px] hover:text-primary" :class="isOpen(page.to, $route.path) ? 'font-bold text-ink' : 'text-soft'"
     >
       {{ page.label }}
+      <WaitingLetters v-if="page.to === '/letters'" :count="columns.you.length" class="ml-2" />
       <PencilUnderline v-if="isOpen(page.to, $route.path)" class="absolute bottom-0.5 -left-1 h-3 w-16.5" />
     </NuxtLink>
     <div class="mt-auto text-[14px]/[1.4] text-soft">

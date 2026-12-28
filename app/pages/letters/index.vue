@@ -1,3 +1,3 @@
 <template>
-  <PageTitle>Letters</PageTitle>
+  <PageBody><PageTitle>Letters</PageTitle></PageBody>
 </template>

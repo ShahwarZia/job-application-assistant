@@ -24,8 +24,8 @@ export function useSetup() {
     // No limit: the page can't do anything without the API, and the terminal shows its errors.
     while (!setup.value) {
       // Until the API is ready, our server answers with an error, which gives no `data`.
-      const answer = await api.GET('/setup', { signal: AbortSignal.timeout(5000) }).catch(() => null)
-      if (answer?.data) setup.value = answer.data
+      const { data } = await api.GET('/setup', { signal: AbortSignal.timeout(5000) })
+      if (data) setup.value = data
       else await new Promise(resolve => setTimeout(resolve, PAUSE))
     }
     clearTimeout(timer)
