@@ -13,7 +13,7 @@ test('"Starting ..." is there until the API answers', async ({ page }) => {
   await expect.poll(() => questions).toBeGreaterThan(1)
   await expect(page.getByText('Starting ...')).toBeVisible()
   ready = true
-  await expect(page.getByRole('heading', { name: 'Everything is ready' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
 })
 
 test('after a minute, it says to look into the terminal', async ({ page }) => {

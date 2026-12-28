@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
+
+/** Home, as soon as your files are complete: the four columns, and which one is wide. */
+const { searching, openJobs } = useFoundJobs()
+const { loaded, columns } = useBoard()
+
+openJobs()
+// Another tab can have changed the list, or it has got old while this tab was open.
+useEventListener(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') openJobs() })
+
+const chosen = ref<StepKey>()
+const first = computed<StepKey>(() => {
+  const order = ['you', 'found', 'writing', 'approved'] as const
+  // During a search, "Found" is only empty for a moment.
+  return order.find(step => columns.value[step].length || (step === 'found' && searching.value)) ?? 'found'
+})
+const open = computed({ get: () => chosen.value ?? first.value, set: (step) => { chosen.value = step } })
+// From here on only a click changes it. Otherwise a letter that gets ready would take the
+// job away that you are reading.
+watch(loaded, (isLoaded) => { if (isLoaded) chosen.value ??= first.value }, { immediate: true })
+</script>
+
+<template>
+  <div>
+    <h1 class="sr-only">Home</h1>
+    <BoardColumns v-model="open" />
+  </div>
+</template>

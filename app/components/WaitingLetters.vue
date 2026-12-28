@@ -4,5 +4,5 @@ defineProps<{ count: number }>()
 </script>
 
 <template>
-  <span v-if="count" class="text-base/tight font-bold text-primary">{{ count }}<span class="sr-only"> need you</span></span>
+  <span v-if="count" class="font-bold text-primary">{{ count }}<span class="sr-only"> need you</span></span>
 </template>

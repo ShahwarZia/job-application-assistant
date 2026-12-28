@@ -61,3 +61,21 @@ export async function answerLetters(page: Page, letters: Letter[]) {
   })
   return server
 }
+
+/** Answers all questions about jobs. `searches` counts how often the page has searched. */
+export async function answerJobs(page: Page, jobs: FoundJob[], searchedAt: string | null = new Date().toISOString()) {
+  const server = { jobs, searchedAt, searches: 0, isDown: false, adText: 'Der Titel\nWir arbeiten mit Vue 3.' }
+  const list = () => ({ searched_at: server.searchedAt, search: null, counts: null, jobs: server.searchedAt ? server.jobs : [] })
+  await page.route('**/api/jobs{,/*}', (route) => {
+    const path = new URL(route.request().url()).pathname.slice('/api/jobs'.length)
+    if (path === '/search') {
+      server.searches++
+      if (server.isDown) return route.fulfill({ status: 502, json: { detail: 'the job board gave no usable answer' } })
+      server.searchedAt = new Date().toISOString()
+    }
+    if (!path || path === '/search') return route.fulfill({ json: list() })
+    const found = server.jobs.find(one => path === `/${one.ref}`)
+    return route.fulfill({ json: { ...found, external_url: null, ad_text: server.adText, truncated: false } })
+  })
+  return server
+}

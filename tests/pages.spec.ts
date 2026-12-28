@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('the four pages open from the menu or the bar', async ({ page }) => {
   await page.goto('/')
   const menu = page.getByRole('navigation', { name: 'Main' }) // only one of the two is visible
-  for (const [link, heading] of [['Jobs', 'Jobs'], ['Letters', 'Letters'], ['My data', 'My data'], ['Home', 'Everything is ready']] as const) {
+  for (const [link, heading] of [['Jobs', 'Jobs'], ['Letters', 'Letters'], ['My data', 'My data'], ['Home', 'Home']] as const) {
     await menu.getByRole('link', { name: link }).click()
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
     await expect(menu.getByRole('link', { name: link })).toHaveAttribute('aria-current', 'page')

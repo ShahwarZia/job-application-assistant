@@ -11,7 +11,7 @@ const { columns } = useBoard()
     >
       <PageIcon :page="page" :open="isOpen(page.to, $route.path)" />
       {{ page.label }}
-      <WaitingLetters v-if="page.to === '/letters'" :count="columns.you.length" class="absolute -top-0.5 left-[60%]" />
+      <WaitingLetters v-if="page.to === '/letters'" :count="columns.you.length" class="absolute -top-0.5 left-[60%] text-base/tight" />
       <PencilUnderline v-if="isOpen(page.to, $route.path)" short class="absolute -bottom-1.5 h-2 w-11.5" />
     </NuxtLink>
   </nav>

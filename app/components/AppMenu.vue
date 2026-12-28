@@ -18,7 +18,7 @@ const small = computed(() => choice.value ? choice.value === 'small' : !hasRoom.
       class="relative grid size-12 place-items-center hover:text-primary" :class="isOpen(page.to, $route.path) ? 'text-ink' : 'text-soft'"
     >
       <PageIcon :page="page" :open="isOpen(page.to, $route.path)" />
-      <WaitingLetters v-if="page.to === '/letters'" :count="columns.you.length" class="absolute top-0 right-0.5" />
+      <WaitingLetters v-if="page.to === '/letters'" :count="columns.you.length" class="absolute top-0 right-0.5 text-base/tight" />
       <PencilUnderline v-if="isOpen(page.to, $route.path)" short class="absolute -bottom-px h-2 w-10" />
     </NuxtLink>
     <button type="button" aria-label="Show menu" class="mt-auto grid size-12 cursor-pointer place-items-center text-soft hover:text-primary" @click="choice = 'wide'">

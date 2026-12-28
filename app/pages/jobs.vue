@@ -1,3 +1,3 @@
 <template>
-  <PageTitle>Jobs</PageTitle>
+  <PageBody><PageTitle>Jobs</PageTitle></PageBody>
 </template>

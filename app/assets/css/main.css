@@ -30,6 +30,7 @@
   --color-sheet: #f1f4ef;
   --color-sheet-line: #a7afa3;
   --color-sheet-mark: #6f7b69;
+  --color-ad: #f3f6f1; /* the small page of a job ad, so it looks different from a letter */
   --color-stack-back: #c3cdbd;
   --color-stack-middle: #cbd4c6;
   --color-stack-front: #d4dccf;
@@ -48,6 +49,9 @@
   --color-pencil-800: #0b4426;
   --color-pencil-900: #0a3820;
   --color-pencil-950: #041f11;
+
+  /* The wide column lies above the others. */
+  --shadow-column: 0 0 34px rgb(16 20 15 / 0.22);
 }
 
 :root {
@@ -56,6 +60,19 @@
   --ui-text: var(--color-ink);
   --ui-text-muted: var(--color-soft);
   --ui-radius: 0.25rem;
+  --pencil: 3px; /* how thick the pencil marks a text. A small page needs more. */
+}
+
+/* A German job title can be one word that is wider than its column. Needs lang="de". */
+@utility job-title {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* The pencil marks words in a text. */
+@utility pencil-line {
+  text-decoration: underline var(--pencil) var(--color-pencil-500);
+  text-underline-offset: 4px;
 }
 
 @layer base {

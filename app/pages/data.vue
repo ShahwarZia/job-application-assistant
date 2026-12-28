@@ -1,3 +1,3 @@
 <template>
-  <PageTitle>My data</PageTitle>
+  <PageBody><PageTitle>My data</PageTitle></PageBody>
 </template>

@@ -9,6 +9,8 @@ export const STEPS = [
 ] as const
 export type StepKey = typeof STEPS[number]['key']
 
+export const hintOf = (key: StepKey) => STEPS.find(step => step.key === key)!.hint
+
 /** The language that a job asks for and that you don't speak well enough. */
 export const languageGap = (job: FoundJob) =>
   job.languages.find(language => language.verdict === 'gap' && !language.optional)?.language
