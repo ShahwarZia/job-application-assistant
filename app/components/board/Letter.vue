@@ -10,7 +10,7 @@ const failed = ref(false)
 async function load() {
   failed.value = false
   if (text.value && text.value.changed_at === letter.changed_at) return
-  failed.value = !await loadLetter(letter.run_id)
+  failed.value = !(await loadLetter(letter.run_id)).letter
 }
 watch(() => [letter.run_id, letter.changed_at], load, { immediate: true })
 </script>

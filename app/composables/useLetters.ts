@@ -13,10 +13,20 @@ export function useLetters() {
     if (data && mine === newest) letters.value = data
   }
 
+  /** Without a letter, `isGone` says whether it was deleted or the API only gave no answer. */
   async function loadLetter(runId: string) {
-    const { data } = await api.GET('/letters/{run_id}', { params: { path: { run_id: runId } } })
+    const { data, response } = await api.GET('/letters/{run_id}', { params: { path: { run_id: runId } } })
     if (data) keep(data)
-    return data
+    return { letter: data, isGone: response.status === 404 }
+  }
+
+  /**
+   * A page of the finished letter. As a file and not as an address, so that the page can show
+   * the old picture until the new one is there. Whoever asks frees it with `revokeObjectURL()`.
+   */
+  async function loadPage(runId: string, number: number) {
+    const { data, error } = await api.GET('/letters/{run_id}/pages/{number}', { params: { path: { run_id: runId, number } }, parseAs: 'blob' })
+    return data ? { url: URL.createObjectURL(data), problem: '' } : { url: '', problem: problemOf(error) }
   }
 
   /** In the list too, or the card would still show the step from before. */
@@ -43,5 +53,5 @@ export function useLetters() {
     return data ? '' : problemOf(error)
   }
 
-  return { letters, texts, loadLetters, loadLetter, writeLetter, retryLetter }
+  return { letters, texts, loadLetters, loadLetter, loadPage, writeLetter, retryLetter }
 }

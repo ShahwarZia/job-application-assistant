@@ -1,0 +1,35 @@
+<script setup lang="ts">
+import type { Letter } from '~/types'
+
+/** Next to the text: the finished page, or the ad that the letter answers. */
+const { letter, locked, busy } = defineProps<{ letter: Letter, locked: boolean, busy: boolean }>()
+const open = ref<'page' | 'ad'>('page')
+const VIEWS = [{ key: 'page', label: 'Finished page' }, { key: 'ad', label: 'Job ad' }] as const
+// After the approval, the picture comes from the PDF and has your signature, although the
+// letter, and so its etag, is the same.
+const version = computed(() => `${letter.etag} ${letter.state.kind === 'exported'}`)
+</script>
+
+<template>
+  <section :aria-label="open === 'page' ? 'Finished page' : 'Job ad'">
+    <div class="flex gap-6 pb-4.5 font-display text-[36px]/none font-extrabold">
+      <button
+        v-for="view in VIEWS" :key="view.key" type="button" :aria-pressed="open === view.key"
+        class="relative cursor-pointer pb-2 whitespace-nowrap hover:text-primary" :class="open !== view.key && 'text-closed'" @click="open = view.key"
+      >
+        {{ view.label }}
+        <PencilUnderline v-if="open === view.key" class="absolute -bottom-1.5 -left-1 h-3 w-16.5" />
+      </button>
+    </div>
+    <!-- v-show, because the pictures would load again after each look at the ad. -->
+    <div v-show="open === 'page'">
+      <p v-for="problem in letter.problems" :key="problem" class="mb-3 font-bold first-letter:uppercase">{{ problem }}</p>
+      <div class="flex flex-col gap-4" :class="busy && 'opacity-55'">
+        <ReviewPage v-for="number in letter.pages" :key="number" :run-id="letter.run_id" :number="number" :version="version" />
+      </div>
+      <p v-if="!letter.pages" class="text-lg text-soft">The page comes when the letter is ready.</p>
+      <p v-else-if="!locked" class="mt-3 text-[15px] text-soft">Your signature comes in when you approve it.</p>
+    </div>
+    <div v-if="open === 'ad' && letter.job" class="bg-ad px-7.5 py-6.5 text-[15px]"><BoardAd :job-ref="letter.job.ref" /></div>
+  </section>
+</template>
