@@ -1,0 +1,10 @@
+import type { components } from './api'
+
+/** Short names for what the API answers. `api.d.ts` is generated, so they can't stand there. */
+type Schema = components['schemas']
+export type FoundJob = Schema['ListedJob']
+export type JobList = Schema['JobList']
+export type JobAd = Schema['JobAd']
+export type Letter = Schema['LetterDetails']
+export type LetterSummary = Schema['LetterSummary']
+export type LetterState = LetterSummary['state']

@@ -35,13 +35,58 @@ export interface paths {
         };
         /**
          * List Jobs
-         * @description Searches the job board. What you leave out comes from your saved profile.
+         * @description The jobs of the last search. It never asks the job board, so it is fast.
          *
-         *     A value counts only for this request. Your saved profile never changes.
+         *     Before the first search the list is empty, and ``searched_at`` is null.
          */
         get: operations["list_jobs_jobs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Jobs
+         * @description Searches the job board and saves the jobs. This takes some seconds.
+         *
+         *     A value counts only for this search. Your saved profile never changes. If the job
+         *     board gives no usable answer, the jobs of the last search stay.
+         */
+        post: operations["search_jobs_jobs_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide Job
+         * @description Takes a job off the list or brings it back, also for all later searches.
+         *
+         *     The job stays in the answer with ``is_hidden``, so that a page can show it again.
+         */
+        post: operations["hide_job_jobs_hidden_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -197,10 +242,11 @@ export interface paths {
         };
         /**
          * Get Page
-         * @description A page of the finished letter as a picture, to look at before you approve it.
+         * @description A page of the finished letter as a picture.
          *
-         *     It has your contact details as they are now, but never your signature: its space
-         *     stays empty. After the export there are no pictures any more, only the PDF.
+         *     Before the approval it has your contact details as they are now, but never your
+         *     signature: its space stays empty. After the export it is the page of the PDF, so it
+         *     shows exactly what you send, also your signature.
          */
         get: operations["get_page_letters__run_id__pages__number__get"];
         put?: never;
@@ -263,6 +309,8 @@ export interface components {
             gone: number;
             /** Not Read */
             not_read: number;
+            /** More On Board */
+            more_on_board: number;
         };
         /**
          * Failed
@@ -281,29 +329,17 @@ export interface components {
         };
         /** @enum {string} */
         FailedStep: "draft" | "check" | "fix" | "export";
-        /** FoundJob */
-        FoundJob: {
-            /** Ref */
-            ref: string;
-            /** Title */
-            title: string;
-            /** Employer */
-            employer: string;
-            /** City */
-            city: string | null;
-            /** Skill Hits */
-            skill_hits: string[];
-            /** Prescore */
-            prescore: string;
-            /** Languages */
-            languages: components["schemas"]["LanguageFact"][];
-            /** Link */
-            link: string;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HiddenJob */
+        HiddenJob: {
+            /** Ref */
+            ref: string;
+            /** Hidden */
+            hidden: boolean;
         };
         /**
          * Idle
@@ -343,13 +379,15 @@ export interface components {
         };
         /**
          * JobList
-         * @description The jobs, those with the most of your skills first.
+         * @description The jobs of the last search, those with the most of your skills first.
          */
         JobList: {
-            counts: components["schemas"]["Counts"];
+            /** Searched At */
+            searched_at: string | null;
+            search: components["schemas"]["UsedSearch"] | null;
+            counts: components["schemas"]["Counts"] | null;
             /** Jobs */
-            jobs: components["schemas"]["FoundJob"][];
-            search: components["schemas"]["UsedSearch"];
+            jobs: components["schemas"]["ListedJob"][];
         };
         /** LanguageDetail */
         LanguageDetail: {
@@ -398,8 +436,16 @@ export interface components {
             /** Version */
             version: number;
             state: components["schemas"]["State"];
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Etag */
+            etag: string;
             /** Changed */
             changed: string[];
+            sender: components["schemas"]["Sender"] | null;
             /** Recipient */
             recipient: string[];
             /** Subject */
@@ -409,7 +455,7 @@ export interface components {
             /** Text */
             text: string;
             /** Paragraphs */
-            paragraphs: components["schemas"]["Paragraph"][];
+            paragraphs: components["schemas"]["LetterParagraph"][];
             /** Facts */
             facts: {
                 [key: string]: components["schemas"]["NamedFact"];
@@ -418,6 +464,8 @@ export interface components {
             gaps: string[];
             /** Problems */
             problems: string[];
+            /** Left Out */
+            left_out: string[];
             /** Pages */
             pages: number;
         };
@@ -430,8 +478,24 @@ export interface components {
             ref: string;
             /** Title */
             title: string;
+            /** Short Title */
+            short_title: string;
             /** Employer */
             employer: string;
+            /** Link */
+            link: string;
+        };
+        /**
+         * LetterParagraph
+         * @description A part of the letter, as you can edit it. Also the salutation and greeting.
+         */
+        LetterParagraph: {
+            /** Text */
+            text: string;
+            /** Facts */
+            facts: string[];
+            /** Problems */
+            problems: components["schemas"]["Mark"][];
         };
         /**
          * LetterSummary
@@ -444,20 +508,75 @@ export interface components {
             /** Version */
             version: number;
             state: components["schemas"]["State"];
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+        };
+        /** ListedJob */
+        ListedJob: {
+            /** Ref */
+            ref: string;
+            /** Title */
+            title: string;
+            /** Employer */
+            employer: string;
+            /** City */
+            city: string | null;
+            /** Skill Hits */
+            skill_hits: string[];
+            /** Prescore */
+            prescore: string;
+            /** Languages */
+            languages: components["schemas"]["LanguageFact"][];
+            /** Link */
+            link: string;
+            /** Short Title */
+            short_title: string;
+            /** Is New */
+            is_new: boolean;
+            /** Is Hidden */
+            is_hidden: boolean;
+        };
+        /**
+         * Mark
+         * @description Something that is wrong in one paragraph, to underline.
+         */
+        Mark: {
+            /** Words */
+            words: string;
+            /** Reason */
+            reason: string;
+            /** Typed */
+            typed: boolean;
         };
         /**
          * NamedFact
-         * @description A fact that a paragraph names, so that you can compare the two in a review.
+         * @description A fact, so that you can compare it with your paragraph in a review.
          */
         NamedFact: {
             /** Text */
             text: string;
-            place: components["schemas"]["Place"] | null;
+            /** Place */
+            place: components["schemas"]["Place"] | components["schemas"]["TypedPlace"] | null;
         };
         /** NewLetter */
         NewLetter: {
             /** Ref */
             ref: string;
+        };
+        /**
+         * NewSearch
+         * @description What you leave out comes from your saved profile.
+         */
+        NewSearch: {
+            /** Search Terms */
+            search_terms?: string[] | null;
+            /** Where */
+            where?: string | null;
+            /** Radius Km */
+            radius_km?: number | null;
         };
         /**
          * NoAnswer
@@ -508,18 +627,6 @@ export interface components {
             kind: "not_corrected";
         };
         /**
-         * Paragraph
-         * @description A part of the letter, and the facts it comes from.
-         *
-         *     A run saves it, so a field added later needs a default.
-         */
-        Paragraph: {
-            /** Facts */
-            facts: string[];
-            /** Text */
-            text: string;
-        };
-        /**
          * Place
          * @description Where a fact happened, so that no letter puts it at the wrong employer.
          *
@@ -560,6 +667,41 @@ export interface components {
             kind: "queued";
         };
         /**
+         * SeenDecision
+         * @description What you decide, and the ``etag`` of the letter that the page has shown you.
+         *
+         *     ``text`` is the new letter for an ``edit``, and your comment for a ``send_back``. In
+         *     an ``edit``, all that you leave out stays as it is.
+         */
+        SeenDecision: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "edit" | "send_back";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Recipient */
+            recipient?: string[] | null;
+            /** Subject */
+            subject?: string[] | null;
+            /** Etag */
+            etag: string;
+        };
+        /**
+         * Sender
+         * @description You, as at the top of the letter.
+         */
+        Sender: {
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+        };
+        /**
          * Setup
          * @description What a letter needs. If a part isn't ``ok``, only the terminal says why.
          */
@@ -575,6 +717,23 @@ export interface components {
         State: components["schemas"]["Queued"] | components["schemas"]["Writing"] | components["schemas"]["Failed"] | components["schemas"]["Idle"];
         Step: components["schemas"]["NoAnswer"] | components["schemas"]["AsksOnceMore"] | components["schemas"]["NoSchema"] | components["schemas"]["Corrects"] | components["schemas"]["NotCorrected"];
         /**
+         * TypedPlace
+         * @description The place of a typed fact: you have typed it into this letter.
+         */
+        TypedPlace: {
+            /**
+             * Kind
+             * @default typed
+             * @constant
+             */
+            kind: "typed";
+            /**
+             * Employer
+             * @default
+             */
+            employer: string;
+        };
+        /**
          * UsedSearch
          * @description What was searched: the values of the request, and the rest from your profile.
          */
@@ -585,6 +744,11 @@ export interface components {
             where: string;
             /** Radius Km */
             radius_km: number;
+            /**
+             * Is Own
+             * @default false
+             */
+            is_own: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -598,31 +762,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /**
-         * VersionedDecision
-         * @description What you decide, and the version that the page has shown you.
-         *
-         *     ``text`` is the new letter for an ``edit``, and your comment for a ``send_back``. In
-         *     an ``edit``, all that you leave out stays as it is.
-         */
-        VersionedDecision: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "approve" | "edit" | "send_back";
-            /**
-             * Text
-             * @default
-             */
-            text: string;
-            /** Recipient */
-            recipient?: string[] | null;
-            /** Subject */
-            subject?: string[] | null;
-            /** Version */
-            version: number;
         };
         /**
          * Writing
@@ -673,16 +812,36 @@ export interface operations {
     };
     list_jobs_jobs_get: {
         parameters: {
-            query?: {
-                search_terms?: string[] | null;
-                where?: string | null;
-                radius_km?: number | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobList"];
+                };
+            };
+        };
+    };
+    search_jobs_jobs_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSearch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -718,6 +877,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    hide_job_jobs_hidden_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HiddenJob"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -949,7 +1141,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionedDecision"];
+                "application/json": components["schemas"]["SeenDecision"];
             };
         };
         responses: {

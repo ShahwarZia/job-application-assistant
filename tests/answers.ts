@@ -1,0 +1,63 @@
+import type { Page } from '@playwright/test'
+import type { FoundJob, Letter, LetterState } from '../app/types'
+
+/** Fictional answers of the API, for what the demo can't show or is too slow for. */
+
+export const job = (ref: string, parts: Partial<FoundJob> = {}): FoundJob => ({
+  ref,
+  title: `Job ${ref} (m/w/d)`,
+  short_title: `Job ${ref}`,
+  employer: 'Muster GmbH',
+  city: 'Berlin',
+  skill_hits: ['Vue 3', 'TypeScript'],
+  prescore: '2 of 9',
+  languages: [],
+  link: `https://www.arbeitsagentur.de/jobsuche/jobdetail/${ref}`,
+  is_new: false,
+  is_hidden: false,
+  ...parts,
+})
+
+export const letter = (runId: string, state: LetterState, parts: Partial<Letter> = {}): Letter => {
+  const { ref, title, short_title, employer, link } = job(runId)
+  return {
+    run_id: runId,
+    job: { ref, title, short_title, employer, link },
+    version: 1,
+    state,
+    changed_at: '2026-12-01T10:00:00Z',
+    etag: 'x',
+    changed: [],
+    sender: { name: 'Erika Mustermann', address: 'Musterweg 12, 10115 Berlin' },
+    recipient: ['Muster GmbH', 'Beispielstraße 8', '10179 Berlin'],
+    subject: [`Bewerbung als ${short_title}`],
+    has_address_from_ad: true,
+    text: '',
+    paragraphs: [{ text: 'Sehr geehrte Damen und Herren,', facts: [], problems: [] }],
+    facts: {},
+    gaps: [],
+    problems: [],
+    left_out: [],
+    pages: 1,
+    ...parts,
+  }
+}
+
+export const writing = (): LetterState => ({ kind: 'writing', since: new Date().toISOString(), step: null })
+
+/**
+ * Answers all questions about letters. Change `letters` during a test, as the API would do it.
+ * `asked` holds the paths, so a test sees what the page has asked for.
+ */
+export async function answerLetters(page: Page, letters: Letter[]) {
+  const server = { letters, isDown: false, asked: [] as string[] }
+  await page.route('**/api/letters{,/*}', (route) => {
+    const path = new URL(route.request().url()).pathname.slice('/api'.length)
+    server.asked.push(path)
+    if (server.isDown) return route.abort()
+    if (path === '/letters') return route.fulfill({ json: server.letters })
+    const found = server.letters.find(one => path === `/letters/${one.run_id}`)
+    return found ? route.fulfill({ json: found }) : route.fulfill({ status: 404, json: { detail: 'there is no such letter' } })
+  })
+  return server
+}
