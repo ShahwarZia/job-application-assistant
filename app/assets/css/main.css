@@ -25,6 +25,7 @@
   --color-ink: #10140f;
   --color-soft: #394036; /* the second text colour, readable on every shade */
   --color-line: #8b9686;
+  --color-nothing: #66725f; /* the 0 of an empty step on a phone */
 
   /* The text of a letter, as in the PDF. */
   --color-letter: #1a1a1a;

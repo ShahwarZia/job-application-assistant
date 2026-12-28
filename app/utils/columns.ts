@@ -1,11 +1,11 @@
 import type { FoundJob, LetterSummary } from '~/types'
 
-/** The four steps from a job to a finished letter. Each one is a column on Home. */
+/** The four steps from a job to a finished letter. Each one is a column on Home. `short` is for a phone. */
 export const STEPS = [
-  { key: 'found', label: 'Found', hint: '' },
-  { key: 'writing', label: 'Being written', hint: 'The app writes your letters here. You don\'t have to wait, so pick the next job.' },
-  { key: 'you', label: 'Needs you', hint: 'You read each letter here. Change it, send it back or approve it.' },
-  { key: 'approved', label: 'Approved', hint: 'Your letters as PDF, ready to send.' },
+  { key: 'found', label: 'Found', short: 'Found', hint: '' },
+  { key: 'writing', label: 'Being written', short: 'Writing', hint: 'The app writes your letters here. You don\'t have to wait, so pick the next job.' },
+  { key: 'you', label: 'Needs you', short: 'Needs you', hint: 'You read each letter here. Change it, send it back or approve it.' },
+  { key: 'approved', label: 'Approved', short: 'Approved', hint: 'Your letters as PDF, ready to send.' },
 ] as const
 export type StepKey = typeof STEPS[number]['key']
 

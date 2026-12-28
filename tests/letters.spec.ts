@@ -77,7 +77,8 @@ test('"Write letter" moves the job, and the next one comes to the front', async 
   await page.keyboard.press('Enter')
   await expect(page.getByRole('article', { name: 'Job 3' })).toBeFocused() // the keyboard goes on there
   await expect(cards(page)).toHaveText(['Job 3', 'Job 1'])
-  await expect(column(page, 'Being written').getByRole('heading', { level: 3 })).toHaveText('Job 2')
+  await head(page, 'Being written').click()
+  await expect(page.getByRole('article', { name: 'Job 2' })).toBeVisible()
 })
 
 test('if a letter can\'t start, a message says why and the job stays', async ({ page }) => {
@@ -131,17 +132,17 @@ test('a failed letter says why, and "Try again" goes on with it', async ({ page 
   await expect(card).toContainText('No model gave an answer: HTTP 503')
   await card.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('article', { name: 'Job 3' })).toContainText('The app was closed while it was written')
-  await expect(column(page, 'Being written').getByRole('heading', { level: 3 })).toHaveText('Job 1')
+  await head(page, 'Being written').click()
+  await expect(page.getByRole('article', { name: 'Job 1' })).toBeVisible()
 })
 
-test('an approved letter has its PDF, and only the page on the screen is drawn', async ({ page }) => {
+test('an approved letter has its PDF, and only the page on the screen is drawn', async ({ page, isMobile }) => {
   const server = await answerLetters(page, [letter('1', { kind: 'exported' }), letter('2', { kind: 'exported' }), letter('3', { kind: 'review' })])
   await answerJobs(page, [])
   await page.goto('/')
-  const approved = column(page, 'Approved')
-  await expect(approved.getByRole('link', { name: 'Open PDF' })).toHaveAttribute('href', '/api/letters/1/file')
-  await expect.poll(() => server.asked.filter(path => path.includes('/pages/'))).toEqual(['/letters/1/pages/1'])
+  if (!isMobile) await expect.poll(() => server.asked.filter(path => path.includes('/pages/'))).toEqual(['/letters/1/pages/1'])
   await head(page, 'Approved').click()
+  await expect(column(page, 'Approved').getByRole('link', { name: 'Open PDF' })).toHaveAttribute('href', '/api/letters/1/file')
   await expect(page.getByRole('article', { name: 'Job 1' })).toContainText('Sehr geehrte Damen und Herren,')
 })
 

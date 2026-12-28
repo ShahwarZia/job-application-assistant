@@ -96,7 +96,7 @@ test('jobs that are older than 12 hours are searched again', async ({ page }) =>
   await expect(cards(page)).toHaveCount(2)
 })
 
-test('the column that needs you is wide first, and after that only a click changes it', async ({ page }) => {
+test('the column that needs you is wide first, and after that only a click changes it', async ({ page, isMobile }) => {
   await page.clock.install()
   await answerJobs(page, jobs(3))
   const server = await answerLetters(page, [letter('1', writing())])
@@ -113,19 +113,19 @@ test('the column that needs you is wide first, and after that only a click chang
   await head(page, 'Approved').click()
   await expect(head(page, 'Approved')).toHaveAttribute('aria-expanded', 'true')
   await expect(head(page, 'Found')).toHaveAttribute('aria-expanded', 'false')
-  await expect(column(page, 'Found').getByRole('img', { name: 'The job ad' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'The job ad' })).toBeVisible({ visible: !isMobile })
 
   await page.reload()
   await expect(head(page, 'Needs you')).toHaveAttribute('aria-expanded', 'true')
 })
 
-test('the job in front is still the same one after a look into another column', async ({ page }) => {
+test('the job in front is still the same one after a look into another column', async ({ page, isMobile }) => {
   await answerLetters(page, [])
   await answerJobs(page, jobs(4))
   await page.goto('/')
   await cards(page).nth(1).click()
   await head(page, 'Approved').click()
-  await expect(column(page, 'Found').getByRole('heading', { level: 3 })).toHaveText('Job 2')
+  if (!isMobile) await expect(column(page, 'Found').getByRole('heading', { level: 3 })).toHaveText('Job 2')
   await head(page, 'Found').click()
   await expect(cards(page).first()).toHaveText('Job 2')
 })
@@ -157,4 +157,35 @@ test('in the smallest window with four columns, nothing is cut off', async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1136)
   // The four columns end where the window ends. Their width changes for a moment.
   await expect.poll(async () => { const box = await column(page, 'Approved').boundingBox(); return box!.x + box!.width }).toBeCloseTo(1136, 0)
+})
+
+test('on a phone and a tablet, one step fills the page', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a desktop has four columns')
+  await answerJobs(page, jobs(12))
+  await answerLetters(page, [letter('1', { kind: 'exported' })])
+  for (const width of [320, 390, 1024]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/')
+    await expect(head(page, 'Found')).toHaveText(/11/)
+    // Nothing is wider than the window, and on a tablet the card stays easy to read.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    expect((await page.getByRole('article').boundingBox())!.width).toBeLessThanOrEqual(640)
+  }
+  await head(page, 'Approved').click()
+  await expect(column(page, 'Found')).toHaveCount(0)
+  await expect(column(page, 'Approved').getByRole('article')).toBeVisible()
+})
+
+test('on a phone, the steps stay at the top, and another step starts at its top', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a desktop has four columns')
+  const server = await answerJobs(page, jobs(2))
+  server.adText = `Titel\n${'Wir arbeiten mit Vue 3.\n'.repeat(80)}`
+  await answerLetters(page, [])
+  await page.goto('/')
+  await expect(page.getByText('Wir arbeiten mit').last()).toBeAttached()
+  await page.evaluate(() => window.scrollTo(0, 1500))
+  await expect(head(page, 'Needs you')).toBeInViewport({ ratio: 1 })
+  await head(page, 'Needs you').click()
+  await head(page, 'Found').click()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })

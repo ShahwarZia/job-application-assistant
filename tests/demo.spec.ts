@@ -50,3 +50,19 @@ test('two letters are written one after the other, and one is approved', async (
   expect((await request.get(pdf!)).headers()['content-type']).toBe('application/pdf')
   expect(others, 'the page asks no other server than ours').toEqual([])
 })
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('a letter gets from "Found" to "Needs you"', async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.goto('/')
+    await expect(head(page, 'Found')).toHaveText(/6/)
+    await page.getByRole('article').getByRole('button', { name: 'Write letter' }).tap()
+    await expect(head(page, 'Being written')).toHaveText(/1/)
+    await expect(head(page, 'Found')).toHaveText(/5/)
+    await expect(head(page, 'Needs you')).toHaveText(/1/, { timeout: 40_000 })
+    await head(page, 'Needs you').tap()
+    await expect(page.getByRole('link', { name: 'Review letter' })).toBeVisible()
+  })
+})

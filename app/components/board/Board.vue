@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
 
-/** Home, as soon as your files are complete: the four columns, and which one is wide. */
+/** Home, as soon as your files are complete: the four columns, and which one is open. */
 const { searching, problem, openJobs } = useFoundJobs()
 const { loaded, columns } = useBoard()
+const isDesk = useIsDesk()
 
 openJobs()
 // Another tab can have changed the list, or it has got old while this tab was open.
@@ -28,8 +29,9 @@ watch(loaded, (isLoaded) => { if (isLoaded) chosen.value ??= first.value }, { im
 </script>
 
 <template>
-  <div>
+  <div class="flex flex-1 flex-col">
     <h1 class="sr-only">Home</h1>
-    <BoardColumns v-model="open" />
+    <BoardColumns v-if="isDesk" v-model="open" />
+    <BoardTabs v-else v-model="open" />
   </div>
 </template>

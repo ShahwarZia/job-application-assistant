@@ -6,7 +6,7 @@ useWatchedLetters()
 <template>
   <div class="flex min-h-dvh bg-ground text-ink">
     <div class="hidden desk:block"><AppMenu /></div>
-    <main class="min-w-0 flex-1">
+    <main class="flex min-w-0 flex-1 flex-col">
       <p class="flex items-center justify-between px-5.5 pt-5 desk:hidden">
         <span class="font-display text-[23px]/none font-extrabold">Application assistant</span>
         <span v-if="setup?.demo" class="text-[14px] text-soft">Demo</span>
