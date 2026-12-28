@@ -6,6 +6,7 @@ test.beforeEach(async ({ request }) => {
   const setup = await (await request.get('/api/setup')).json()
   expect(setup.demo, 'only the demo may lose its letters').toBe(true)
   for (const { run_id } of await (await request.get('/api/letters')).json()) await request.delete(`/api/letters/${run_id}`)
+  for (const { ref } of (await (await request.get('/api/jobs')).json()).jobs) await request.post('/api/jobs/hidden', { data: { ref, hidden: false } })
 })
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
@@ -18,6 +19,16 @@ test('Home shows the found jobs, with my skills in the ad', async ({ page }) => 
   await expect(card.locator('.pencil-line').first()).toHaveText('Vue 3')
   // The one that asks for better English is the last one, so it is on top.
   await expect(cards(page).last()).toHaveText('Senior Frontend Entwickler')
+})
+
+test('a job that is not for me stays off the board, also after a new search', async ({ page, request }) => {
+  await page.goto('/')
+  await page.getByRole('article', { name: 'Frontend Entwickler Vue und TypeScript' }).getByRole('button', { name: 'Not for me' }).click()
+  await expect(head(page, 'Found')).toHaveText(/5/)
+  expect((await request.post('/api/jobs/search', { data: {} })).status()).toBe(200)
+  await page.reload()
+  await expect(head(page, 'Found')).toHaveText(/5/)
+  await expect(cards(page).first()).toHaveText('Webentwickler für barrierefreie Formulare')
 })
 
 test('two letters are written one after the other, and one is approved', async ({ page, request, baseURL }) => {

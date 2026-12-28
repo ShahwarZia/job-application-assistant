@@ -86,7 +86,12 @@ export async function answerJobs(page: Page, jobs: FoundJob[], searchedAt: strin
       if (server.isDown) return route.fulfill({ status: 502, json: { detail: 'the job board gave no usable answer' } })
       server.searchedAt = new Date().toISOString()
     }
-    if (!path || path === '/search') return route.fulfill({ json: list() })
+    if (path === '/hidden') {
+      if (server.isDown) return route.abort()
+      const { ref, hidden } = route.request().postDataJSON()
+      server.jobs = server.jobs.map(one => one.ref === ref ? { ...one, is_hidden: hidden } : one)
+    }
+    if (['', '/search', '/hidden'].includes(path)) return route.fulfill({ json: list() })
     const found = server.jobs.find(one => path === `/${one.ref}`)
     return route.fulfill({ json: { ...found, external_url: null, ad_text: server.adText, truncated: false } })
   })

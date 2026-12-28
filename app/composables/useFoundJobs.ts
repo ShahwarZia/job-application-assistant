@@ -30,6 +30,16 @@ export function useFoundJobs() {
     else problem.value = problemOf(error)
   }
 
+  /**
+   * Takes a job off the board or brings it back. The API remembers it, so no later search
+   * brings the job back. Answers with the problem, or with '' if it works.
+   */
+  async function hideJob(ref: string, hidden: boolean) {
+    const { data, error } = await api.POST('/jobs/hidden', { body: { ref, hidden } })
+    if (data) list.value = data
+    return data ? '' : problemOf(error)
+  }
+
   /** The text of an ad. Call it only for an ad on the screen, because each one asks the job board. */
   async function loadAd(ref: string) {
     const known = ads.value[ref]
@@ -39,5 +49,5 @@ export function useFoundJobs() {
     ads.value[ref] = data ?? (response.status === 404 ? 'gone' : 'failed')
   }
 
-  return { list, searching, problem, ads, openJobs, loadAd }
+  return { list, searching, problem, ads, openJobs, hideJob, loadAd }
 }

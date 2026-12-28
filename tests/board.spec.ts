@@ -189,3 +189,56 @@ test('on a phone, the steps stay at the top, and another step starts at its top'
   await head(page, 'Found').click()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
+
+test('"Not for me" takes a job off the board, and "Undo" puts it in front again', async ({ page }) => {
+  await answerLetters(page, [])
+  await answerJobs(page, jobs(4))
+  await page.goto('/')
+  await cards(page).nth(1).click()
+  await page.getByRole('article', { name: 'Job 2' }).getByRole('button', { name: 'Not for me' }).click()
+  await expect(cards(page)).toHaveText(['Job 3', 'Job 4', 'Job 1'])
+  await expect(page.getByText('Job 2 is off your board', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(cards(page)).toHaveText(['Job 2', 'Job 3', 'Job 4', 'Job 1'])
+  await expect(page.getByText('Job 2 is off your board', { exact: true })).toHaveCount(0)
+})
+
+test('"Undo" is there for 8 seconds', async ({ page }) => {
+  await page.clock.install()
+  await answerLetters(page, [])
+  await answerJobs(page, jobs(2))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Not for me' }).click()
+  const undo = page.getByRole('button', { name: 'Undo' })
+  await expect(undo).toBeVisible()
+  await page.mouse.move(0, 0) // the time stops while the mouse is on the message
+  await page.clock.runFor(7000)
+  await expect(undo).toBeVisible()
+  await page.clock.runFor(2000)
+  await expect(undo).toHaveCount(0)
+})
+
+test('if a job can\'t be hidden, it stays and a message says why', async ({ page }) => {
+  await answerLetters(page, [])
+  const server = await answerJobs(page, jobs(2))
+  await page.goto('/')
+  await expect(cards(page)).toHaveCount(2)
+  server.isDown = true
+  await page.getByRole('button', { name: 'Not for me' }).click()
+  await expect(page.getByText('The job is still on your board', { exact: true })).toBeVisible()
+  await expect(cards(page)).toHaveText(['Job 1', 'Job 2'])
+})
+
+test('on a phone, the two buttons are below each other and as wide as the card', async ({ page, isMobile }) => {
+  await answerLetters(page, [])
+  await answerJobs(page, jobs(1))
+  await page.goto('/')
+  const box = async (name: string) => (await page.getByRole('article').getByRole('button', { name }).boundingBox())!
+  await expect(page.getByRole('article')).toBeVisible()
+  const [write, drop] = [await box('Write letter'), await box('Not for me')]
+  if (isMobile) {
+    expect(drop.y).toBeGreaterThan(write.y + write.height)
+    expect(drop.width).toBe(write.width)
+  }
+  else expect(drop.y).toBe(write.y)
+})
