@@ -20,7 +20,7 @@ defineSlots<{ sheet: () => unknown, default?: () => unknown }>()
   <li class="grid grid-cols-[40px_minmax(0,1fr)_70px] grid-rows-[auto_1fr] gap-x-3.5 desk:flex desk:flex-col" :aria-current="now ? 'step' : undefined">
     <div aria-hidden="true" class="row-span-2 flex flex-col items-center font-display text-[32px]/none font-extrabold desk:hidden">
       <PencilCircle v-if="now">{{ number }}</PencilCircle>
-      <PencilTick v-else-if="done" />
+      <PencilTick v-else-if="done" class="h-7 w-8.5 flex-none" />
       <template v-else>{{ number }}</template>
       <svg v-if="!last" viewBox="0 0 10 100" preserveAspectRatio="none" fill="none" class="my-1.5 h-0 min-h-0 w-2.5 grow basis-0 text-line"><path d="M5 1C3 30 7 65 5 99" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" vector-effect="non-scaling-stroke" /></svg>
     </div>
@@ -29,7 +29,7 @@ defineSlots<{ sheet: () => unknown, default?: () => unknown }>()
         <!-- On a phone, the number stands in the column on the left. -->
         <span class="hidden desk:contents">
           <PencilCircle v-if="now" class="mr-[9px]">{{ number }}</PencilCircle>
-          <PencilTick v-else-if="done" class="mr-[9px]" />
+          <PencilTick v-else-if="done" class="mr-[9px] h-7 w-8.5 flex-none" />
           <span v-else-if="number" class="whitespace-pre">{{ `${number} ` }}</span>
         </span>
         {{ title }}

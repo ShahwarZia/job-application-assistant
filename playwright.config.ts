@@ -12,7 +12,8 @@ export default defineConfig({
   use: { baseURL: URL, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 832 } } },
-    { name: 'phone', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    // demo.spec.ts changes the demo, so it runs only once. It tests the phone itself.
+    { name: 'phone', testIgnore: 'demo.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
     command: 'pnpm demo',

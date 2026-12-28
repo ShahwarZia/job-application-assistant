@@ -1,24 +1,8 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
 import { answerJobs, answerLetters, job, letter, writing } from './answers'
+import { cards, column, head } from './board'
 
 const jobs = (count: number) => Array.from({ length: count }, (_, index) => job(`${index + 1}`))
-const column = (page: Page, name: string) => page.getByRole('region', { name })
-const head = (page: Page, name: string) => column(page, name).getByRole('heading', { level: 2 }).getByRole('button')
-/** The cards from the front to the back. */
-const cards = (page: Page) => column(page, 'Found').locator('li:has(> article) h3, li > button[lang=de]')
-
-test('the demo shows the found jobs, with my skills in the ad', async ({ page }) => {
-  await page.goto('/')
-  await expect(head(page, 'Found')).toHaveAttribute('aria-expanded', 'true')
-  const card = page.getByRole('article', { name: 'Frontend Entwickler Vue und TypeScript' })
-  await expect(card).toContainText('Beispiel Kliniksoftware GmbH, 4 of your skills')
-  await expect(card.getByRole('list', { name: 'Your skills in this ad' }).getByRole('listitem')).toHaveText(['Vue 3', 'TypeScript', 'Node.js', 'Playwright'])
-  await expect(card.getByRole('heading', { name: 'Ihre Aufgaben' })).toBeVisible()
-  await expect(card.locator('.pencil-line').first()).toHaveText('Vue 3')
-  // The one that asks for better English is the last one, so it is on top.
-  await expect(cards(page).last()).toHaveText('Senior Frontend Entwickler')
-})
 
 test('the cards are a ring and never change their order', async ({ page }) => {
   await answerLetters(page, [])
@@ -44,7 +28,7 @@ test('the cards slide to their place, but not if the system asks for less motion
   await answerJobs(page, jobs(4))
   /** Whether a card slides right after the click. */
   const slides = () => page.evaluate(async () => {
-    document.querySelector<HTMLElement>('li > button[lang=de]')!.click()
+    document.querySelector<HTMLElement>('li > div > button')!.click()
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
     return document.getAnimations().some(one => one instanceof CSSTransition && one.transitionProperty === 'transform')
   })
@@ -150,11 +134,11 @@ test('the columns and the cards work with the keyboard', async ({ page }) => {
   await answerLetters(page, [])
   await answerJobs(page, jobs(3))
   await page.goto('/')
-  await cards(page).nth(1).focus()
+  await page.getByRole('button', { name: 'Job 2' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('article', { name: 'Job 2' })).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(cards(page).nth(1)).toBeFocused() // the next card, and not the start of the page
+  await expect(page.getByRole('link', { name: 'Open on arbeitsagentur.de' })).toBeFocused() // and not the start of the page
   await head(page, 'Approved').focus()
   await page.keyboard.press('Enter')
   await expect(head(page, 'Approved')).toHaveAttribute('aria-expanded', 'true')
@@ -173,14 +157,4 @@ test('in the smallest window with four columns, nothing is cut off', async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1136)
   // The four columns end where the window ends. Their width changes for a moment.
   await expect.poll(async () => { const box = await column(page, 'Approved').boundingBox(); return box!.x + box!.width }).toBeCloseTo(1136, 0)
-})
-
-test('the page asks no other server than ours', async ({ page, baseURL }) => {
-  const others: string[] = []
-  page.on('request', (request) => { if (!request.url().startsWith(baseURL!) && !/^(data|blob):/.test(request.url())) others.push(request.url()) })
-  await page.goto('/')
-  await expect(page.getByRole('article')).toBeVisible()
-  await head(page, 'Approved').click()
-  await expect(column(page, 'Found').getByRole('img', { name: 'The job ad' })).toBeVisible()
-  expect(others).toEqual([])
 })

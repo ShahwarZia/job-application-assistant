@@ -26,6 +26,10 @@
   --color-soft: #394036; /* the second text colour, readable on every shade */
   --color-line: #8b9686;
 
+  /* The text of a letter, as in the PDF. */
+  --color-letter: #1a1a1a;
+  --color-letter-soft: #595959;
+
   /* The drawings of the first start page: a sheet of paper, and a stack of job ads. */
   --color-sheet: #f1f4ef;
   --color-sheet-line: #a7afa3;
@@ -69,10 +73,15 @@
   overflow-wrap: anywhere;
 }
 
-/* The pencil marks words in a text. */
+/* The pencil marks words in a text: a line for what is good, a wave for what is wrong. */
 @utility pencil-line {
   text-decoration: underline var(--pencil) var(--color-pencil-500);
   text-underline-offset: 4px;
+}
+@utility pencil-wave {
+  text-decoration: underline wavy calc(var(--pencil) * 0.7) var(--color-pencil-500);
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
 }
 
 @layer base {

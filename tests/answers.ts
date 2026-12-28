@@ -47,15 +47,28 @@ export const writing = (): LetterState => ({ kind: 'writing', since: new Date().
 
 /**
  * Answers all questions about letters. Change `letters` during a test, as the API would do it.
- * `asked` holds the paths, so a test sees what the page has asked for.
+ * `asked` holds the paths, so a test sees what the page has asked for. With `refusal`, no
+ * letter starts, and it is the reason.
  */
 export async function answerLetters(page: Page, letters: Letter[]) {
-  const server = { letters, isDown: false, asked: [] as string[] }
-  await page.route('**/api/letters{,/*}', (route) => {
+  const server = { letters, isDown: false, refusal: '', asked: [] as string[] }
+  /** A started letter is written, or it waits for the others. */
+  const start = (runId: string) => {
+    const before = server.letters.filter(one => ['writing', 'queued'].includes(one.state.kind)).length
+    const started = letter(runId, before ? { kind: 'queued', before } : writing())
+    server.letters = [started, ...server.letters.filter(one => one.run_id !== runId)]
+    return started
+  }
+  await page.route('**/api/letters{,/**}', (route) => {
     const path = new URL(route.request().url()).pathname.slice('/api'.length)
     server.asked.push(path)
     if (server.isDown) return route.abort()
+    if (route.request().method() === 'POST') {
+      if (server.refusal) return route.fulfill({ status: 409, json: { detail: server.refusal } })
+      return route.fulfill({ status: 202, json: start(path === '/letters' ? route.request().postDataJSON().ref : path.split('/')[2]!) })
+    }
     if (path === '/letters') return route.fulfill({ json: server.letters })
+    if (path.endsWith('/pages/1')) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 842"/>' })
     const found = server.letters.find(one => path === `/letters/${one.run_id}`)
     return found ? route.fulfill({ json: found }) : route.fulfill({ status: 404, json: { detail: 'there is no such letter' } })
   })

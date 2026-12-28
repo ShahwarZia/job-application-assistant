@@ -4,7 +4,10 @@
  * are a ring, `visibleCards` says which ones you see.
  */
 const { step, cards } = defineProps<{ step: StepKey, cards: Card[] }>()
-defineSlots<{ front: (props: { card: Card }) => unknown }>()
+defineSlots<{
+  front: (props: { card: Card }) => unknown
+  strip?: (props: { card: Card, choose: () => void }) => unknown // if it needs more than its title
+}>()
 
 const isDesk = useIsDesk()
 const ids = computed(() => cards.map(card => card.id))
@@ -20,15 +23,24 @@ watch([front, ids], () => { if (front.value) choose(front.value) }, { immediate:
 // The button that you have pressed is gone when the cards have moved. So the keyboard goes on
 // in the new front card, and not at the start of the page.
 const stack = useTemplateRef('stack')
+const wasHere = ref(false)
+function leave({ target, relatedTarget }: FocusEvent) {
+  // While "Write letter" loads, it is disabled and loses the focus, but you haven't left.
+  if ((target as HTMLButtonElement).disabled) return
+  wasHere.value = Boolean(stack.value?.contains(relatedTarget as Node | null))
+}
 watch(front, async () => {
-  if (!stack.value?.contains(document.activeElement)) return
+  const isElsewhere = document.activeElement !== document.body && !stack.value?.contains(document.activeElement)
+  if (!wasHere.value || isElsewhere) return
   await nextTick()
-  stack.value.querySelector<HTMLElement>('article')?.focus({ preventScroll: true })
+  // By its ID, because the card that leaves is still there too.
+  const card = [...stack.value?.querySelectorAll('li') ?? []].find(({ dataset }) => dataset.card === front.value)
+  card?.querySelector('article')?.focus({ preventScroll: true })
 })
 </script>
 
 <template>
-  <div ref="stack" class="flex flex-1 flex-col">
+  <div ref="stack" class="flex flex-1 flex-col" @focusin="wasHere = true" @focusout="leave">
     <p v-if="more" class="mb-2 text-center text-soft">and {{ more }} more</p>
     <!--
       Each card moves to its new place: Vue notes the old place and lets it slide from there.
@@ -42,11 +54,13 @@ watch(front, async () => {
       leave-active-class="hidden"
     >
       <li
-        v-for="(card, index) in shown" :key="card.id" class="relative flex flex-col" :class="index ? 'flex-none' : 'flex-1'"
+        v-for="(card, index) in shown" :key="card.id" :data-card="card.id" class="relative flex flex-col" :class="index ? 'flex-none' : 'flex-1'"
         :style="{ zIndex: shown.length - index, margin: `0 ${index * 6}px` }"
       >
         <slot v-if="!index" name="front" :card="card" />
-        <BoardStrip v-else :title="card.title" @click="choose(card.id)" />
+        <slot v-else name="strip" :card="card" :choose="() => choose(card.id)">
+          <BoardStrip :title="card.title" @click="choose(card.id)" />
+        </slot>
       </li>
     </TransitionGroup>
   </div>

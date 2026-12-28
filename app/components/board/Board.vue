@@ -2,12 +2,18 @@
 import { useEventListener } from '@vueuse/core'
 
 /** Home, as soon as your files are complete: the four columns, and which one is wide. */
-const { searching, openJobs } = useFoundJobs()
+const { searching, problem, openJobs } = useFoundJobs()
 const { loaded, columns } = useBoard()
 
 openJobs()
 // Another tab can have changed the list, or it has got old while this tab was open.
 useEventListener(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') openJobs() })
+
+// Without jobs, the column itself says what is wrong.
+const toast = useToast()
+watch(problem, (text) => {
+  if (text && columns.value.found.length) toast.add({ title: 'The search for new jobs did not work', description: text })
+})
 
 const chosen = ref<StepKey>()
 const first = computed<StepKey>(() => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A text in which the pencil marks some words. */
-const { text, words } = defineProps<{ text: string, words: string[], look: 'pencil-line' }>()
+const { text, words } = defineProps<{ text: string, words: string[], look: 'pencil-line' | 'pencil-wave' }>()
 </script>
 
 <template>
