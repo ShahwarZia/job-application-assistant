@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { clock, countProblems, stepText, toCard, whyInDetail, whyItStopped } from '../../app/utils/letter'
+import { clock, countProblems, dayOf, stepText, toCard, whyInDetail, whyItStopped } from '../../app/utils/letter'
 import type { LetterState } from '../../app/types'
 import { letter } from '../answers'
 
@@ -37,4 +37,10 @@ test('the clock shows minutes and seconds, and never a time before the start', (
 
 test('an old letter without a job still has a card', () => {
   expect(toCard(letter('1', { kind: 'stopped' }, { job: null }))).toMatchObject({ id: '1', title: 'Unknown job', employer: '' })
+})
+
+test('a day has its year only if it isn\'t this one', () => {
+  const now = new Date('2026-12-28T12:00:00Z')
+  expect(dayOf('2026-12-27T12:00:00Z', now)).toBe('27 December')
+  expect(dayOf('2025-12-27T12:00:00Z', now)).toBe('27 December 2025')
 })

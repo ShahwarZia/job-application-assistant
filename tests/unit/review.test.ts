@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { countPieces, difference, factsByPlace, placeName, toFields, toParts, unsavedText, wrongWords } from '../../app/utils/review'
+import { countPieces, difference, factsByPlace, firstUnseen, placeName, problemsOf, toFields, toParts, unsavedText, withSentence, wrongWords } from '../../app/utils/review'
 import type { Letter } from '../../app/types'
 import { letter } from '../answers'
 
@@ -66,4 +66,29 @@ test('an empty line makes two paragraphs, and an empty field none', () => {
 test('only the fields that you have changed are lost', () => {
   expect(unsavedText(typed({}), LETTER)).toBe('')
   expect(unsavedText(typed({ 1: 'Neuer Betreff', 4: '', 5: 'drei' }), LETTER)).toBe('Neuer Betreff\n\ndrei')
+})
+
+test('a problem is new if I haven\'t seen it as often as it is there', () => {
+  const wrong = (words: string) => ({ words, reason: 'is in none of your facts', typed: false })
+  const now = letter('1', { kind: 'review' }, {
+    paragraphs: [{ text: '2014', facts: [], problems: [wrong('2014')] }, { text: 'B', facts: [], problems: [wrong('2014'), wrong('Rust')] }],
+    problems: ['the letter needs 2 pages'],
+  })
+  const all = problemsOf(now)
+  expect(all.map(problem => problem.paragraph)).toEqual([0, 1, 1, undefined])
+  /** What I have seen, as places in `all`. */
+  const unseen = (...seen: number[]) => firstUnseen(now, key => seen.filter(at => all[at]!.key === key).length)
+  expect(unseen()).toBe(0)
+  expect(unseen(0), 'the same year in a second paragraph').toBe(1)
+  expect(unseen(0, 1, 3)).toBe(2)
+  expect(unseen(0, 1, 2)).toBe(3)
+  expect(unseen(0, 1, 2, 3)).toBe(-1)
+})
+
+test('a sentence comes back after my last fact, or above the invitation and the greeting', () => {
+  const fields = (facts: string[][]) => toFields(letter('1', { kind: 'review' }, { paragraphs: facts.map((ids, index) => ({ text: `${index}`, facts: ids, problems: [] })) }))
+  const texts = (facts: string[][]) => withSentence(fields(facts), 'neu').filter(field => field.kind === 'text').map(field => field.text)
+  expect(texts([[], ['F1'], ['F2'], [], [], []])).toEqual(['0', '1', '2 neu', '3', '4', '5'])
+  expect(texts([[], [], [], []])).toEqual(['0', '1', 'neu', '2', '3'])
+  expect(texts([[], []]), 'never above the salutation').toEqual(['0', 'neu', '1'])
 })

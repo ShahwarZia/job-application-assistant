@@ -143,6 +143,49 @@ test('if the server gives no answer, my text stays in its field, and "Try again"
   await expect.poll(async () => (await (await request.get(`/api/letters/${run_id}`)).json()).text).toMatch(/Viele Grüße$/)
 })
 
+test('my last words are in the PDF, and it opens', async ({ page, request }) => {
+  const { run_id } = await writeLetter(request)
+  await page.goto(`/letters/${run_id}`)
+  const picture = page.getByRole('button', { name: 'Page 1, make it bigger' }).locator('img')
+  const before = await picture.getAttribute('src')
+  await page.getByRole('textbox', { name: /^Paragraph/ }).last().fill('Viele Grüße')
+  await page.getByRole('button', { name: 'Approve and save as PDF' }).click() // at once, before anything is saved
+  const link = page.getByRole('link', { name: 'Open PDF' })
+  await expect(link).toBeVisible()
+  await expect(picture).not.toHaveAttribute('src', before!) // now with the signature
+  const saved: Letter = await (await request.get(`/api/letters/${run_id}`)).json()
+  expect(saved.state.kind).toBe('exported')
+  expect(saved.paragraphs.at(-1)!.text).toBe('Viele Grüße')
+  expect((await request.get((await link.getAttribute('href'))!)).headers()['content-type']).toBe('application/pdf')
+})
+
+test('the new letter comes by itself, has my own sentence in it, and I can go back', async ({ page, request }) => {
+  test.setTimeout(90_000)
+  const { run_id, paragraphs } = await writeLetter(request)
+  const at = paragraphs.findIndex(one => one.text.includes('2021'))
+  await page.goto(`/letters/${run_id}`)
+  const mine = page.getByRole('textbox', { name: `Paragraph ${at + 1}` })
+  const text = paragraphs[at]!.text.replace('. ', '. Mein Gehaltswunsch ist 60.000 Euro. ')
+  await mine.fill(text)
+  await page.getByRole('textbox', { name: 'What should be different?' }).fill('kürzer')
+  await page.getByRole('button', { name: 'Send back' }).click()
+  await expect(page.getByText('The model is writing it.')).toBeVisible()
+  await expect(mine).not.toBeEditable()
+  const back = page.getByRole('button', { name: 'Back to the letter before' })
+  await expect(back).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('Typed by you').first()).toBeVisible()
+  const written: Letter = await (await request.get(`/api/letters/${run_id}`)).json()
+  expect(written.text).toContain('Mein Gehaltswunsch ist 60.000 Euro.')
+  expect(written.paragraphs.map(one => one.text)).not.toContain(text)
+
+  await page.locator('main').getByRole('link', { name: 'Home' }).click()
+  await page.getByRole('link', { name: 'Review letter' }).click()
+  await back.click()
+  await expect(mine).toHaveValue(text)
+  const { facts } = (await (await request.get(`/api/letters/${run_id}`)).json() as Letter).paragraphs[at]!
+  expect(facts).toEqual(expect.arrayContaining(paragraphs[at]!.facts))
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -155,6 +198,8 @@ test.describe('on a phone', () => {
     await expect(head(page, 'Found')).toHaveText(/5/)
     await expect(head(page, 'Needs you')).toHaveText(/1/, { timeout: 40_000 })
     await head(page, 'Needs you').tap()
-    await expect(page.getByRole('link', { name: 'Review letter' })).toBeVisible()
+    await page.getByRole('link', { name: 'Review letter' }).tap()
+    await page.getByRole('button', { name: 'Approve and save as PDF' }).tap()
+    await expect(page.getByRole('link', { name: 'Open PDF' })).toBeVisible()
   })
 })

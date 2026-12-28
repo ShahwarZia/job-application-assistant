@@ -51,6 +51,16 @@ export function useLetters() {
     return { letter: data, problem: data ? '' : problemOf(error), isRefused: response.status === 409 || response.status === 404 }
   }
 
+  /** Deletes a letter for good. Answers with the problem, or with '' if it is gone. */
+  async function deleteLetter(runId: string) {
+    const { error, response } = await api.DELETE('/letters/{run_id}', { params: { path: { run_id: runId } } })
+    if (error && response.status !== 404) return problemOf(error) // 404: another window was faster
+    newest++
+    letters.value = letters.value?.filter(one => one.run_id !== runId) ?? null
+    texts.value = Object.fromEntries(Object.entries(texts.value).filter(([id]) => id !== runId))
+    return ''
+  }
+
   /** Starts a letter for a job. Answers with the problem, or with '' if it works. */
   async function writeLetter(ref: string) {
     const { data, error } = await api.POST('/letters', { body: { ref } })
@@ -65,5 +75,5 @@ export function useLetters() {
     return data ? '' : problemOf(error)
   }
 
-  return { letters, texts, loadLetters, loadLetter, loadPage, decideLetter, writeLetter, retryLetter }
+  return { letters, texts, loadLetters, loadLetter, loadPage, decideLetter, deleteLetter, writeLetter, retryLetter }
 }

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { Letter } from '~/types'
 
-/** The letter as on paper. Each paragraph is a row, with what stands behind it next to it. */
-const { fields, locked } = defineProps<{ letter: Letter, fields: Field[], locked: boolean, asksForAddress: boolean }>()
-defineEmits<{ type: [index: number, text: string], enter: [index: number], leave: [] }>()
+/**
+ * The letter as on paper. Each paragraph is a row, with what stands behind it next to it.
+ * `asks` is false when it is too late for an answer: the letter is written, or approved.
+ */
+const { fields, locked } = defineProps<{ letter: Letter, fields: Field[], locked: boolean, asks: boolean }>()
+defineEmits<{ type: [index: number, text: string], enter: [index: number], leave: [], putBack: [sentence: string] }>()
 const LABELS = { recipient: 'Company and address', subject: 'Subject', reference: 'Second line of the subject' }
 
 // With their index in `fields`, because the paragraphs come after the heading.
@@ -16,6 +19,8 @@ const paragraphs = computed(() => all.value.filter(({ field }) => field.kind ===
 const isDesk = useIsDesk()
 const hovered = ref<number>()
 const focused = ref<number>()
+const afterPress = useAfterPress()
+const look = (index?: number) => afterPress(() => { focused.value = index })
 const open = computed(() => (isDesk.value ? hovered.value : undefined) ?? focused.value)
 </script>
 
@@ -27,14 +32,15 @@ const open = computed(() => (isDesk.value ? hovered.value : undefined) ?? focuse
       <template v-for="{ field, index, label } in heading" :key="index">
         <ReviewSheet :field="field" :label="label" :locked="locked" class="desk:col-start-1" @type="$emit('type', index, $event)" @enter="$emit('enter', index)" @leave="$emit('leave')" />
         <ReviewHints
-          v-if="field.kind === 'recipient'" :letter="letter" :asks-for-address="asksForAddress"
+          v-if="field.kind === 'recipient'" :letter="letter" :asks="asks"
           class="bg-paper px-6.5 not-empty:pb-3.5 desk:col-start-2 desk:row-span-3 desk:row-start-1 desk:bg-transparent desk:px-3.5 desk:pt-7.5"
+          @put-back="$emit('putBack', $event)"
         />
       </template>
     </div>
     <div
       v-for="{ field, index, label } in paragraphs" :key="index" class="max-w-240 desk:grid desk:grid-cols-[minmax(0,1.8fr)_minmax(13rem,1fr)]"
-      @mouseenter="hovered = index" @mouseleave="hovered = undefined" @focusin="focused = index" @focusout="focused = undefined"
+      @mouseenter="hovered = index" @mouseleave="hovered = undefined" @focusin="look(index)" @focusout="look(undefined)"
     >
       <ReviewSheet :field="field" :label="label" :locked="locked" @type="$emit('type', index, $event)" @enter="$emit('enter', index)" @leave="$emit('leave')" />
       <div class="bg-paper px-6.5 pt-0.5 not-empty:pb-3.5 desk:bg-transparent desk:px-3.5 desk:pt-2 desk:pb-1.75">

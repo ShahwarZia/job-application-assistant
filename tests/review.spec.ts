@@ -360,3 +360,209 @@ test('nobody can type into a letter that is written, approved or has no text', a
     await expect(field(page, 'Subject')).not.toBeEditable()
   }
 })
+
+const approve = (page: Page) => page.getByRole('button', { name: 'Approve and save as PDF' })
+const approveAnyway = (page: Page) => page.getByRole('button', { name: 'Approve it anyway' })
+const openPdf = (page: Page) => page.getByRole('link', { name: 'Open PDF' })
+const comment = (page: Page) => page.getByRole('textbox', { name: 'What should be different?' })
+const sendBack = (page: Page) => page.getByRole('button', { name: 'Send back' })
+const actions = (server: { decisions: { action: string }[] }) => server.decisions.map(one => one.action)
+const typedProblem = (words: string) => ({ words, reason: `"${words}" is in none of your facts`, typed: true })
+/** A letter that is longer than the screen, so a problem at its top or end is out of sight. */
+const long = (first: Letter['paragraphs'][number]) => [first, ...Array.from({ length: 25 }, (_, index) => ({ text: `Satz ${index}`, facts: [], problems: [] }))]
+
+test('an approval stops once if its own save finds a new problem, and shows it', async ({ page }) => {
+  await page.clock.install()
+  const server = await answerLetters(page, [review({ paragraphs: long({ text: 'Seit 2021 arbeite ich dort.', facts: ['F1'], problems: [] }) })])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 1').fill('Seit 2014 arbeite ich dort.')
+  await field(page, 'Paragraph 26').scrollIntoViewIfNeeded()
+  await expect(field(page, 'Paragraph 1')).not.toBeInViewport()
+  await approve(page).click()
+
+  const reason = text(page).getByText('"2014" is in none of your facts. Please check it')
+  await expect(reason).toBeInViewport()
+  await expect(text(page).locator('.pencil-wave')).toBeInViewport()
+  await expect(approveAnyway(page)).toBeEnabled()
+  expect(actions(server)).toEqual(['edit'])
+
+  await page.clock.runFor(1000) // long enough to read it
+  await approveAnyway(page).click()
+  await expect(openPdf(page)).toBeVisible()
+  expect(server.decisions.at(-1)).toEqual({ action: 'approve', text: '', etag: 'v2' })
+})
+
+test('a problem is new if it is another one, although there are not more of them', async ({ page }) => {
+  await page.clock.install()
+  const server = await answerLetters(page, [review({ paragraphs: [{ text: 'Mein Gehaltswunsch ist 60.000 Euro.', facts: ['T1'], problems: [typedProblem('60.000')] }] })])
+  await page.goto('/letters/1')
+  await expect(approveAnyway(page)).toBeVisible()
+  await page.clock.runFor(1000)
+  await field(page, 'Paragraph 1').fill('Seit 2014 arbeite ich dort.')
+  await approveAnyway(page).click()
+  await expect(text(page).getByText('"2014" is in none of your facts. Please check it')).toBeVisible()
+  await expect(text(page).getByText('"60.000" is')).toHaveCount(0)
+  await expect(approveAnyway(page)).toBeEnabled()
+  expect(actions(server)).toEqual(['edit'])
+})
+
+test('without a new problem, one click approves, also with my last words', async ({ page }) => {
+  await page.clock.install()
+  const old = { text: 'Seit 2014 arbeite ich dort.', facts: [], problems: [typedProblem('2014')] }
+  const server = await answerLetters(page, [review({ paragraphs: [old, { text: 'Eins', facts: [], problems: [] }] })])
+  await page.goto('/letters/1')
+  await expect(approveAnyway(page)).toBeVisible()
+  await page.clock.runFor(1000)
+  await field(page, 'Paragraph 2').fill('Zwei')
+  await approveAnyway(page).click()
+  await expect(openPdf(page)).toBeVisible()
+  expect(actions(server)).toEqual(['edit', 'approve'])
+  expect(server.letters[0]!.paragraphs[1]!.text).toBe('Zwei')
+})
+
+test('a new problem of the whole letter opens the finished page', async ({ page, isMobile }) => {
+  await answerLetters(page, [review()])
+  await answerJobs(page, [job('1')])
+  await page.route('**/api/letters/1/decision', route => route.fulfill({ json: { ...edited(review(), route.request().postDataJSON()), problems: ['the letter needs 2 pages'] } }))
+  await page.goto('/letters/1')
+  await page.getByRole('button', { name: 'Job ad' }).click()
+  await field(page, 'Paragraph 3').fill('Eins')
+  await (isMobile ? approve(page).tap() : approve(page).click())
+  await expect(page.getByText('the letter needs 2 pages')).toBeInViewport()
+})
+
+test('a click is not lost if the letter gets shorter when it leaves a field', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('') // below it, everything moves up
+  const button = page.getByRole('button', { name: 'Delete this letter' })
+  await button.scrollIntoViewIfNeeded()
+  const { x, y, width, height } = (await button.boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  await expect(field(page, 'Paragraph 3')).not.toBeFocused()
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300))) // a slow finger
+  expect(server.decisions).toEqual([])
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: 'Keep it' })).toBeVisible()
+  await expect(field(page, 'Paragraph 3')).toHaveCount(0)
+  expect(actions(server)).toEqual(['edit'])
+})
+
+test('no approval goes out if my last words can\'t be saved', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('Mein neuer Satz')
+  server.isDown = true
+  await approve(page).click()
+  await expect(page.getByText('Your change is not saved', { exact: true })).toBeVisible()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Mein neuer Satz')
+  server.isDown = false
+  await expect(approve(page)).toBeEnabled()
+  expect(server.decisions).toEqual([])
+})
+
+test('an approved letter is locked, and leads to its PDF, the ad and the next letter', async ({ page }) => {
+  await answerSetup(page)
+  await answerLetters(page, [review(), letter('2', { kind: 'review' })])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('Eins')
+  await field(page, 'Paragraph 3').blur()
+  await expect(undo(page)).toBeVisible()
+  // With the keyboard, and the focus doesn't get lost with the button.
+  await approve(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(openPdf(page)).toBeFocused()
+  await expect(openPdf(page)).toHaveAttribute('href', '/api/letters/1/file')
+  await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('download', /.*/)
+  await expect(page.getByRole('region', { name: 'Finished page' }).getByRole('button', { name: 'Approved' })).toBeVisible()
+  await expect(page.getByText('Muster GmbH, approved on 1 December')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Apply on arbeitsagentur.de' })).toHaveAttribute('href', 'https://www.arbeitsagentur.de/jobsuche/jobdetail/1')
+  await expect(field(page, 'Paragraph 3')).not.toBeEditable()
+  await expect(undo(page)).toHaveCount(0)
+  await expect(page.getByText('Next: Job 2')).toBeVisible()
+  await page.getByRole('link', { name: 'Next letter' }).click()
+  await expect(page.getByRole('heading', { name: 'Job 2' })).toBeVisible()
+  await expect(approve(page)).toBeVisible()
+})
+
+test('a letter goes back with a comment, and the new one can go back to the letter before', async ({ page, isMobile }) => {
+  await page.clock.install()
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await expect(page.getByText('The AI gets this letter with your changes, but not your contact details.')).toBeVisible()
+  await expect(sendBack(page)).toBeDisabled()
+  await field(page, 'Paragraph 3').fill('Mein eigener Satz.')
+  await comment(page).fill('kürzer')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('The model is writing it.')).toBeVisible()
+  expect(server.decisions.at(-1)).toEqual({ action: 'send_back', text: 'kürzer', etag: 'v2' }) // after my own change
+  await expect(field(page, 'Paragraph 3')).not.toBeEditable()
+  await expect(approve(page)).toBeDisabled()
+  await expect(undo(page)).toHaveCount(0)
+
+  server.letters = [review({ etag: 'new', version: 3, changed_at: '2026-12-01T11:00:00Z', paragraphs: [{ text: 'Der neue Brief', facts: [], problems: [] }] })]
+  await page.clock.runFor(2500)
+  await expect(field(page, 'Paragraph 1')).toHaveValue('Der neue Brief')
+  await page.getByRole('button', { name: isMobile ? /^Back to the letter before/ : 'Back to the letter before' }).click()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Mein eigener Satz.')
+  // The step before is still there too.
+  await undo(page).click()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Ich habe einen Bachelor in Medieninformatik.')
+})
+
+test('if the API refuses a comment, it stays in its field, and a message gives the reason', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  server.refusal = 'your comment has your phone number in it'
+  await page.goto('/letters/1')
+  await comment(page).fill('Ruf mich an')
+  await sendBack(page).click()
+  await expect(page.getByText('The letter is not sent back', { exact: true })).toBeVisible()
+  await expect(page.getByText('Your comment has your phone number in it.', { exact: true })).toBeVisible()
+  await expect(comment(page)).toHaveValue('Ruf mich an')
+  await expect(comment(page)).toBeFocused()
+})
+
+test('a sentence that the AI has left out goes back above the greeting', async ({ page }) => {
+  const sentence = 'Mein Gehaltswunsch ist 60.000 Euro.'
+  const plain = (words: string) => ({ text: words, facts: [], problems: [] })
+  const paragraphs = [...PARAGRAPHS, plain('Über eine Einladung freue ich mich.'), plain('Mit freundlichen Grüßen')]
+  const server = await answerLetters(page, [review({ paragraphs, left_out: [sentence] })])
+  const texts = () => server.letters[0]!.paragraphs.map(one => one.text)
+  await page.goto('/letters/1')
+  await expect(page.getByText('Not in the letter any more:')).toBeVisible()
+  await page.getByRole('button', { name: 'Put it back' }).click()
+  await expect(page.getByText('Not in the letter any more:')).toHaveCount(0)
+  await expect(field(page, 'Paragraph 3')).toHaveValue(`Ich habe einen Bachelor in Medieninformatik. ${sentence}`)
+  expect(texts()).toHaveLength(5)
+  await undo(page).click() // a normal change
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Ich habe einen Bachelor in Medieninformatik.')
+
+  // No paragraph uses a fact.
+  server.letters = [review({ paragraphs: ['Guten Tag,', 'Eins', 'Einladung', 'Gruß'].map(plain), left_out: [sentence] })]
+  await page.reload()
+  await page.getByRole('button', { name: 'Put it back' }).click()
+  await expect.poll(texts).toEqual(['Guten Tag,', 'Eins', sentence, 'Einladung', 'Gruß'])
+})
+
+test('a letter is deleted after one question', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await page.getByRole('button', { name: 'Delete this letter' }).click()
+  await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect(server.letters).toHaveLength(1)
+  await page.getByRole('button', { name: 'Delete this letter' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  expect(server.letters).toHaveLength(0)
+})
+
+test('a failed letter has its reason and "Try again"', async ({ page }) => {
+  await answerLetters(page, [letter('1', { kind: 'failed', failed_step: 'draft', reason: null }, { paragraphs: [], pages: 0 })])
+  await page.goto('/letters/1')
+  await expect(page.getByText('No model gave an answer')).toBeVisible()
+  await expect(approve(page)).toBeDisabled()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('The model is writing it.')).toBeVisible()
+})

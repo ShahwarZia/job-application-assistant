@@ -1,8 +1,13 @@
 import { useEventListener } from '@vueuse/core'
 import type { Decision, Letter } from '~/types'
 
+/** What the letter was before a change of yours, or before you have sent it back. */
+interface Step { parts: Parts, isSentBack: boolean }
+
 const PAUSE = 1500 // after so long without a key, a change is saved and checked
-const NOT_SAVED = 'not-saved' // one message, and not a new one for each try
+const LOOK = 500 // nobody reads a problem in a shorter time, so it counts as not seen
+const FAILED = 'review-failed' // one message, and not a new one for each try
+const TITLES = { edit: 'Your change is not saved', send_back: 'The letter is not sent back', approve: 'The letter is not approved' }
 
 /**
  * One letter while you review it: the fields that you type into, and the check after each
@@ -10,8 +15,9 @@ const NOT_SAVED = 'not-saved' // one message, and not a new one for each try
  */
 export function useReview(runId: string) {
   const { setup } = useSetup()
-  const { letters, texts, loadLetter, decideLetter } = useLetters()
+  const { letters, texts, loadLetter, decideLetter, deleteLetter } = useLetters()
   const toast = useToast()
+  const afterPress = useAfterPress()
 
   /**
    * The letter behind the fields. Not simply the newest one: each change names the letter that
@@ -24,10 +30,24 @@ export function useReview(runId: string) {
   /** From the list, because a letter in the queue is only asked for when it has its turn. */
   const state = computed(() => summary.value?.state ?? letter.value?.state)
 
+  // The steps for "Undo", for the whole app, so they are still there after a look at Home. They
+  // count only for the letter with this etag: if another window changes it, going back would
+  // delete what was done there. '' stands for the letter that the model is still writing.
+  const steps = useState<Record<string, { etag: string, past: Step[] }>>('review-steps', () => ({}))
+  const past = computed(() => {
+    const mine = steps.value[runId]
+    return mine && (!mine.etag || mine.etag === letter.value?.etag) ? mine.past : []
+  })
+  const keepSteps = (etag: string, past: Step[]) => { steps.value[runId] = { etag, past } }
+
+  // Since when each problem has been on the page. The second time is for a second paragraph with
+  // the same problem.
+  const shownSince: Record<string, number[]> = {}
+
   const isGone = ref(false)
   const failed = ref(false) // no answer, which says nothing about the letter
   const saving = ref(false)
-  const undoing = ref(false)
+  const deciding = ref(false) // nobody types into a text that is about to change or to be approved
   let timer: ReturnType<typeof setTimeout> | undefined
   let hasLeft = false // you are on another page already
 
@@ -52,8 +72,20 @@ export function useReview(runId: string) {
     return letter.value ? difference(toParts(fields.value), toParts(toFields(letter.value))) : null
   }
 
-  function show(now: Letter) {
+  /** Each letter that you see comes through here. */
+  function take(now: Letter) {
     letter.value = now
+    for (const { key } of problemsOf(now)) shownSince[key] ??= []
+    for (const [key, times] of Object.entries(shownSince)) {
+      const count = problemsOf(now).filter(problem => problem.key === key).length
+      while (times.length < count) times.push(Date.now())
+    }
+    // The new letter after a send back. From now on, the steps count for this one.
+    const mine = steps.value[runId]
+    if (mine && !mine.etag && now.state.kind === 'review') mine.etag = now.etag
+  }
+  function show(now: Letter) {
+    take(now)
     fields.value = toFields(now)
   }
 
@@ -62,7 +94,7 @@ export function useReview(runId: string) {
     const now = texts.value[runId]
     if (!now || changes()) return
     if (typing.value === undefined || now.etag !== letter.value?.etag) show(now)
-    else letter.value = now
+    else take(now)
   }
 
   // One change after the other. Two at the same time would name the same letter, and the API
@@ -82,27 +114,27 @@ export function useReview(runId: string) {
     const other = answer.isRefused ? await loadLetter(runId) : undefined
     saving.value = false
     if (answer.letter) {
-      toast.remove(NOT_SAVED)
+      toast.remove(FAILED)
       return answer.letter
     }
     const now = other?.letter
     isGone.value = other?.isGone ?? false
     if (isGone.value || hasLeft || (now && (now.etag !== seen.etag || isLocked(now.state)))) {
-      tellWhatIsLost(seen, answer.problem)
+      tellWhatIsLost(seen, TITLES[decision.action], answer.problem)
       if (now) show(now)
     }
     // Your text stays in its field, so you can go on and try again.
     else toast.add({
-      id: NOT_SAVED, title: 'Your change is not saved', description: answer.problem, duration: 0,
-      actions: [{ label: 'Try again', size: 'lg', variant: 'link', class: 'px-0 text-pencil-200 hover:text-paper active:text-paper', closeOnClick: false, onClick: () => { save() } }],
+      id: FAILED, title: TITLES[decision.action], description: answer.problem, duration: 0,
+      actions: decision.action !== 'edit' ? [] : [{ label: 'Try again', size: 'lg', variant: 'link', class: 'px-0 text-pencil-200 hover:text-paper active:text-paper', closeOnClick: false, onClick: () => { save() } }],
     })
   }
 
   /** Your text can't stay in its field, so it comes into a message that waits until you close it. */
-  function tellWhatIsLost(seen: Letter, problem: string) {
-    toast.remove(NOT_SAVED)
+  function tellWhatIsLost(seen: Letter, title: string, problem: string) {
+    toast.remove(FAILED)
     const mine = unsavedText(fields.value, seen)
-    if (!mine) return toast.add({ title: 'Your change is not saved', description: problem, duration: 0 })
+    if (!mine) return toast.add({ title, description: problem, duration: 0 })
     toast.add({
       title: 'This is not saved', description: mine, duration: 0,
       ui: { description: 'max-h-60 overflow-y-auto whitespace-pre-line select-text' },
@@ -119,8 +151,8 @@ export function useReview(runId: string) {
     const counts = countPieces(fields.value) // you can type on while the API checks
     const now = await send({ action: 'edit', ...changed })
     if (!now) return false
-    keepSteps(now, [...past.value, toParts(toFields(before))])
-    letter.value = now
+    keepSteps(now.etag, [...past.value, { parts: toParts(toFields(before)), isSentBack: false }])
+    take(now)
     let at = 0
     fields.value.forEach((field, index) => {
       if (field.kind !== 'text') return
@@ -132,28 +164,65 @@ export function useReview(runId: string) {
   }
   const save = () => inTurn(saveNow)
 
-  // The steps for "Undo", for the whole app, so they are still there after a look at Home. They
-  // count only for the letter after your last change: if another window changes it, going back
-  // would delete what was done there.
-  const steps = useState<Record<string, { etag: string, past: Parts[] }>>('review-steps', () => ({}))
-  const past = computed(() => {
-    const mine = steps.value[runId]
-    return mine && mine.etag === letter.value?.etag ? mine.past : []
-  })
-  const keepSteps = (now: Letter, past: Parts[]) => { steps.value[runId] = { etag: now.etag, past } }
+  /**
+   * Your last decision after a save. Until it is through, the fields are locked. Without this,
+   * a second click could decide on a letter that you haven't seen.
+   */
+  async function decide<T>(change: () => Promise<T>): Promise<T | undefined> {
+    if (deciding.value) return
+    deciding.value = true
+    typing.value = undefined
+    try {
+      return await inTurn(async () => await saveNow() ? await change() : undefined)
+    }
+    finally { deciding.value = false }
+  }
 
-  function undo() {
-    return inTurn(async () => {
-      if (!await saveNow()) return
-      const before = past.value.at(-1)
-      if (!before) return
-      undoing.value = true // so nobody types into a text that is about to change
-      const now = await send({ action: 'edit', ...before })
-      undoing.value = false
-      if (!now) return
-      keepSteps(now, past.value.slice(0, -1))
-      show(now)
+  const undo = () => decide(async () => {
+    const before = past.value.at(-1)
+    const now = before && await send({ action: 'edit', ...before.parts })
+    if (!now) return
+    keepSteps(now.etag, past.value.slice(0, -1))
+    show(now)
+  })
+
+  /** The model writes the letter again. True if it has started. */
+  const sendBack = (comment: string) => decide(async () => {
+    // The new letter can be worse than this one, so it is a step for "Undo" too.
+    const all = [...past.value, { parts: toParts(fields.value), isSentBack: true }]
+    const now = await send({ action: 'send_back', text: comment })
+    if (now) keepSteps('', all)
+    return Boolean(now)
+  })
+
+  /**
+   * Approves the letter. If the save before it has found a problem that you haven't seen, it
+   * stops and answers with its place in `problemsOf()`. The next click approves the letter.
+   */
+  function approve(): Promise<number | undefined> {
+    const clicked = Date.now()
+    return decide(async () => {
+      const unseen = firstUnseen(letter.value!, key => (shownSince[key] ?? []).filter(time => clicked - time >= LOOK).length)
+      if (unseen >= 0) return unseen
+      const now = await send({ action: 'approve' })
+      if (now?.state.kind === 'exported') keepSteps(now.etag, [])
     })
+  }
+
+  /** A normal change, so "Undo" takes it back. */
+  function putBack(sentence: string) {
+    if (deciding.value) return
+    if (!fields.value.some(({ text }) => text.includes(sentence))) fields.value = withSentence(fields.value, sentence)
+    return save()
+  }
+
+  /** True if the letter is gone for good. */
+  async function remove(): Promise<boolean> {
+    clearTimeout(timer)
+    const problem = await inTurn(() => deleteLetter(runId))
+    if (problem) toast.add({ title: 'The letter is still there', description: problem })
+    else letter.value = undefined // so nothing of it is saved when you leave the page
+    return !problem
   }
 
   function type(index: number, text: string) {
@@ -164,7 +233,7 @@ export function useReview(runId: string) {
   function enter(index: number) { typing.value = index }
   function leave() {
     typing.value = undefined
-    save()
+    afterPress(save) // it can make the letter shorter
   }
 
   useEventListener(window, 'beforeunload', (event) => { if (saving.value || changes()) event.preventDefault() })
@@ -174,5 +243,8 @@ export function useReview(runId: string) {
     save()
   })
 
-  return { letter, state, fields, isGone, failed, load, saving, undoing, canUndo: computed(() => past.value.length > 0), type, enter, leave, undo }
+  return {
+    letter, state, fields, isGone, failed, load, saving, deciding, lastStep: computed(() => past.value.at(-1)),
+    type, enter, leave, undo, sendBack, approve, putBack, remove,
+  }
 }

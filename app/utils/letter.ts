@@ -1,4 +1,5 @@
 import type { Letter, LetterState, LetterSummary } from '~/types'
+import { problemsOf } from './review'
 
 const many = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
@@ -57,8 +58,14 @@ export function whyInDetail(state: LetterState): string {
 }
 
 export function countProblems(letter: Letter): string {
-  const count = letter.problems.length + letter.paragraphs.reduce((sum, paragraph) => sum + paragraph.problems.length, 0)
+  const count = problemsOf(letter).length
   return count ? `${many(count, 'problem')} found` : 'no problems found'
+}
+
+/** For example "27 December", and with the year if it isn't this one. */
+export function dayOf(time: string, now = new Date()): string {
+  const day = new Date(time)
+  return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: day.getFullYear() === now.getFullYear() ? undefined : 'numeric' })
 }
 
 /** The time since the start, for example "1:50". */
