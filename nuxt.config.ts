@@ -2,6 +2,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   modules: ['@nuxt/ui', '@nuxt/eslint'],
   css: ['~/assets/css/main.css'],
+  // The name in the browser tab, and the language, so that screen readers pronounce the
+  // texts correctly and the browser doesn't offer to translate them from a wrong one.
+  app: { head: { title: 'Application assistant', htmlAttrs: { lang: 'en' } } },
   // Only you use this app, on your own PC. So nothing has to be rendered on a server for
   // search engines. The server still checks the host name and passes requests on to the API.
   ssr: false,

@@ -36,3 +36,9 @@ test('nothing bounces at the edges of the page', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveCSS('overscroll-behavior', 'none')
 })
+
+test('the browser tab has a name and the page has a language', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('Application assistant')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+})
