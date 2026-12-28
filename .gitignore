@@ -1,0 +1,21 @@
+# Dependencies and builds
+node_modules/
+.nuxt/
+.output/
+.data/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Logs
+*.log
+
+# Windows download marks, made when files are copied in from Windows
+*:Zone.Identifier
+
+# Secrets. The other two hold none and belong into the repo.
+.env
+.env.*
+!.env.demo
+!.env.example
