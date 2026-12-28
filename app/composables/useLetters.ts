@@ -1,4 +1,4 @@
-import type { Letter, LetterSummary } from '~/types'
+import type { Decision, Letter, LetterSummary } from '~/types'
 
 let newest = 0 // counts what we know about the letters, so that no old answer replaces it
 
@@ -39,6 +39,18 @@ export function useLetters() {
     letters.value = isKnown ? all.map(other => other.run_id === letter.run_id ? letter : other) : [letter, ...all]
   }
 
+  /**
+   * Changes a letter. `seen` is the etag of the letter that you have on the screen. If it is
+   * another one by now, or takes no decision, `isRefused` is true and nothing has changed.
+   */
+  async function decideLetter(runId: string, seen: string, decision: Decision) {
+    const { data, error, response } = await api.POST('/letters/{run_id}/decision', {
+      params: { path: { run_id: runId } }, body: { text: '', ...decision, etag: seen },
+    })
+    if (data) keep(data)
+    return { letter: data, problem: data ? '' : problemOf(error), isRefused: response.status === 409 || response.status === 404 }
+  }
+
   /** Starts a letter for a job. Answers with the problem, or with '' if it works. */
   async function writeLetter(ref: string) {
     const { data, error } = await api.POST('/letters', { body: { ref } })
@@ -53,5 +65,5 @@ export function useLetters() {
     return data ? '' : problemOf(error)
   }
 
-  return { letters, texts, loadLetters, loadLetter, loadPage, writeLetter, retryLetter }
+  return { letters, texts, loadLetters, loadLetter, loadPage, decideLetter, writeLetter, retryLetter }
 }

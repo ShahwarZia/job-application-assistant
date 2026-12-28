@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { FoundJob, Letter, LetterState } from '../app/types'
+import type { Decision, FoundJob, Letter, LetterState } from '../app/types'
 
 /** Fictional answers of the API, for what the demo can't show or is too slow for. */
 
@@ -45,13 +45,27 @@ export const letter = (runId: string, state: LetterState, parts: Partial<Letter>
 
 export const writing = (): LetterState => ({ kind: 'writing', since: new Date().toISOString(), step: null })
 
+/** What the check would say: only 2014 is wrong. */
+const checked = (text: string) => ({ text, facts: [], problems: text.includes('2014') ? [{ words: '2014', reason: '"2014" is in none of your facts', typed: true }] : [] })
+
+/** The letter after an `edit`. A paragraph that is still the same keeps its facts. */
+export function edited(old: Letter, { recipient, subject, text }: Partial<Decision>): Letter {
+  const version = old.version + 1
+  return {
+    ...old, version, etag: `v${version}`, changed_at: new Date(Date.parse(old.changed_at) + 1000).toISOString(),
+    recipient: recipient ?? old.recipient, subject: subject ?? old.subject,
+    paragraphs: text ? text.split('\n\n').map(one => old.paragraphs.find(paragraph => paragraph.text === one) ?? checked(one)) : old.paragraphs,
+  }
+}
+
 /**
  * Answers all questions about letters. Change `letters` during a test, as the API would do it.
  * `asked` holds the paths, so a test sees what the page has asked for. With `refusal`, no
- * letter starts, and it is the reason.
+ * letter starts, and it is the reason. `decisions` holds what the page has sent, also if it was
+ * refused, because another window was faster.
  */
 export async function answerLetters(page: Page, letters: Letter[]) {
-  const server = { letters, isDown: false, refusal: '', asked: [] as string[] }
+  const server = { letters, isDown: false, refusal: '', asked: [] as string[], decisions: [] as Decision[] }
   /** A started letter is written, or it waits for the others. */
   const start = (runId: string) => {
     const before = server.letters.filter(one => ['writing', 'queued'].includes(one.state.kind)).length
@@ -64,6 +78,15 @@ export async function answerLetters(page: Page, letters: Letter[]) {
     server.asked.push(path)
     if (server.isDown) return route.abort()
     if (route.request().method() === 'POST') {
+      if (path.endsWith('/decision')) {
+        const decision = route.request().postDataJSON()
+        const old = server.letters.find(one => path === `/letters/${one.run_id}/decision`)!
+        server.decisions.push(decision)
+        if (decision.etag !== old.etag) return route.fulfill({ status: 409, json: { detail: 'the letter has changed since you have seen it' } })
+        const now = edited(old, decision)
+        server.letters = server.letters.map(one => one === old ? now : one)
+        return route.fulfill({ json: now })
+      }
       if (server.refusal) return route.fulfill({ status: 409, json: { detail: server.refusal } })
       return route.fulfill({ status: 202, json: start(path === '/letters' ? route.request().postDataJSON().ref : path.split('/')[2]!) })
     }

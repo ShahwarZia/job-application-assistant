@@ -78,7 +78,7 @@ test('the review shows the facts behind a letter, and what no fact shows', async
   await page.goto('/')
   await page.getByRole('link', { name: 'Review letter' }).click()
   const text = page.getByRole('region', { name: 'Text of the letter' })
-  await text.getByText('Dort habe ich den Kalender gebaut').hover()
+  await text.getByRole('textbox', { name: 'Paragraph 3' }).hover()
   await expect(text.getByText('Ich habe den Kalender gebaut, in dem die Praxen')).toBeVisible()
   await expect.poll(() => page.getByRole('button', { name: 'Page 1, make it bigger' }).locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
 
@@ -90,6 +90,57 @@ test('the review shows the facts behind a letter, and what no fact shows', async
   await expect(text.getByText('"2014" is in none of your facts. Please check it', { exact: true })).toBeVisible()
   await expect(text.getByText('Von 2021 bis 2026 habe ich als Softwareentwicklerin')).toBeVisible() // to compare the two
   await expect(text.getByText('Typed by you', { exact: true })).toHaveCount(2)
+})
+
+test('a wrong year gets a wave and a reason, and "Undo" makes everything as before', async ({ page, request }) => {
+  const { run_id, paragraphs } = await writeLetter(request)
+  const at = paragraphs.findIndex(one => one.text.includes('2021'))
+  await page.goto(`/letters/${run_id}`)
+  const field = page.getByRole('textbox', { name: `Paragraph ${at + 1}` })
+  const picture = page.getByRole('button', { name: 'Page 1, make it bigger' }).locator('img')
+  const before = await picture.getAttribute('src')
+  await field.fill(paragraphs[at]!.text.replace('2021', '2014'))
+  await expect(page.locator('.pencil-wave')).toHaveText('2014') // by itself, after 1.5 seconds
+  await expect(page.getByText('"2014" is in none of your facts. Please check it')).toBeVisible()
+  await expect(picture).not.toHaveAttribute('src', before!) // the finished page is new too
+  await page.getByRole('button', { name: 'Undo my last change' }).click()
+  await expect(field).toHaveValue(paragraphs[at]!.text)
+  await expect(page.locator('.pencil-wave')).toHaveCount(0)
+  await expect(page.getByText('no problems found')).toBeVisible()
+  await expect(page.getByText('Typed by you')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Muster Praxissoftware GmbH' }).first()).toBeVisible()
+})
+
+test('with the same letter in two windows, the second one shows the text of the first', async ({ page, context, request }) => {
+  const { run_id } = await writeLetter(request)
+  const other = await context.newPage()
+  for (const one of [page, other]) await one.goto(`/letters/${run_id}`)
+  const last = (one: typeof page) => one.getByRole('textbox', { name: /^Paragraph/ }).last()
+  await last(other).fill('Aus dem zweiten Fenster')
+  await last(page).fill('Viele Grüße')
+  await last(page).blur()
+  await last(other).blur()
+  await expect(other.getByText('This is not saved', { exact: true })).toBeVisible()
+  await expect(other.getByText('Aus dem zweiten Fenster', { exact: true })).toBeVisible()
+  await expect(last(other)).toHaveValue('Viele Grüße')
+  await other.waitForTimeout(5500) // other messages go after five seconds
+  await expect(other.getByText('Aus dem zweiten Fenster', { exact: true })).toBeVisible()
+})
+
+test('if the server gives no answer, my text stays in its field, and "Try again" saves it', async ({ page, request }) => {
+  const { run_id } = await writeLetter(request)
+  await page.goto(`/letters/${run_id}`)
+  const last = page.getByRole('textbox', { name: /^Paragraph/ }).last()
+  await expect(last).toHaveValue('Mit freundlichen Grüßen')
+  await page.route('**/api/letters/**', route => route.abort())
+  await last.fill('Viele Grüße')
+  await last.blur()
+  await expect(page.getByText('Your change is not saved', { exact: true })).toBeVisible()
+  await expect(last).toHaveValue('Viele Grüße')
+  await page.unroute('**/api/letters/**')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('Your change is not saved', { exact: true })).toHaveCount(0)
+  await expect.poll(async () => (await (await request.get(`/api/letters/${run_id}`)).json()).text).toMatch(/Viele Grüße$/)
 })
 
 test.describe('on a phone', () => {

@@ -22,6 +22,8 @@
   --color-approved: #a4b69a;
 
   --color-paper: #ffffff;
+  --color-paper-near: #f6f9f4; /* the mouse is over a part of the letter: you can type there */
+  --color-paper-typing: #edf4ea; /* the cursor is in it */
   --color-ink: #10140f;
   --color-soft: #394036; /* the second text colour, readable on every shade */
   --color-line: #8b9686;

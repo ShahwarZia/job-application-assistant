@@ -8,5 +8,7 @@ export type JobAd = Schema['JobAd']
 export type Letter = Schema['LetterDetails']
 export type LetterParagraph = Schema['LetterParagraph']
 export type Fact = Schema['NamedFact']
+/** What you decide about a letter. `useLetters()` adds which one you have seen. */
+export type Decision = Partial<Schema['SeenDecision']> & Pick<Schema['SeenDecision'], 'action'>
 export type LetterSummary = Schema['LetterSummary']
 export type LetterState = LetterSummary['state']

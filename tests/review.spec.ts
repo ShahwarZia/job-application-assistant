@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Letter } from '../app/types'
-import { answerJobs, answerLetters, job, letter, writing } from './answers'
+import { answerJobs, answerLetters, edited, job, letter, writing } from './answers'
 import { answerSetup } from './setup'
 
 const FACTS: Letter['facts'] = {
@@ -17,6 +17,8 @@ const PARAGRAPHS: Letter['paragraphs'] = [
 const review = (parts: Partial<Letter> = {}) => letter('1', { kind: 'review' }, { facts: FACTS, paragraphs: PARAGRAPHS, ...parts })
 
 const text = (page: Page) => page.getByRole('region', { name: 'Text of the letter' })
+const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true })
+const undo = (page: Page) => page.getByRole('button', { name: 'Undo my last change' })
 const place = (page: Page, name: string) => text(page).getByRole('button', { name })
 const picture = (page: Page) => page.getByRole('button', { name: 'Page 1, make it bigger' })
 
@@ -26,16 +28,19 @@ test('a paragraph shows the places of its facts, and the facts while you look at
   await expect(place(page, 'Muster Praxissoftware GmbH')).toBeVisible()
   await expect(text(page).getByText(FACTS.F1!.text)).toHaveCount(0)
 
-  // With the keyboard, on both sizes.
-  await place(page, 'Muster Praxissoftware GmbH').focus()
+  // With the keyboard, on both sizes: from a paragraph to its places, and to the next one.
+  await field(page, 'Paragraph 2').focus()
   await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
   await page.keyboard.press('Tab')
+  await expect(place(page, 'Muster Praxissoftware GmbH')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(field(page, 'Paragraph 3')).toBeFocused()
   await expect(text(page).getByText(FACTS.F2!.text).last()).toBeVisible()
   await expect(text(page).getByText(FACTS.F1!.text)).toHaveCount(0)
 
   if (isMobile) return
   const below = (await text(page).getByText('Ich habe einen Bachelor').first().boundingBox())!
-  await text(page).getByText('bei der Muster Praxissoftware GmbH').hover()
+  await field(page, 'Paragraph 2').hover()
   await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
   // The facts lie over the notes below, so the letter doesn't move under the mouse.
   expect(await text(page).getByText('Ich habe einen Bachelor').first().boundingBox()).toEqual(below)
@@ -199,4 +204,159 @@ test('"more need you" opens the next letter', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Job 2' })).toBeVisible()
   await page.locator('main').getByRole('link', { name: 'Home' }).click()
   await expect(page).toHaveURL('/')
+})
+
+test('a change is saved 1.5 seconds after the last key, and the check marks it', async ({ page }) => {
+  await page.clock.install()
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('Seit 2014 habe ich einen Bachelor.')
+  await page.clock.runFor(1400)
+  expect(server.decisions).toEqual([])
+  await page.clock.runFor(200)
+  await expect(text(page).locator('.pencil-wave')).toHaveText('2014')
+  await expect(text(page).getByText('"2014" is in none of your facts. Please check it')).toBeVisible()
+  await expect(page.getByText('Muster GmbH, 1 problem found')).toBeVisible()
+  await expect(field(page, 'Paragraph 3')).toBeFocused()
+  // Only what is different.
+  expect(server.decisions).toEqual([{ action: 'edit', etag: 'x', text: 'Sehr geehrte Damen und Herren,\n\nbei der Muster Praxissoftware GmbH habe ich mit Vue 3 gearbeitet.\n\nSeit 2014 habe ich einen Bachelor.' }])
+})
+
+test('an empty line makes two paragraphs, and an empty field deletes its paragraph', async ({ page }) => {
+  await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('Eins.\n\nZwei.')
+  await field(page, 'Subject').focus() // you are still in the letter, so nothing moves yet
+  await field(page, 'Subject').blur()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Eins.')
+  await expect(field(page, 'Paragraph 4')).toHaveValue('Zwei.')
+  await field(page, 'Paragraph 3').fill('')
+  await field(page, 'Paragraph 3').blur()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Zwei.')
+  await expect(field(page, 'Paragraph 4')).toHaveCount(0)
+})
+
+test('the address and the subject can change, but the subject never gets empty', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await field(page, 'Company and address').fill('Muster AG\n20095 Hamburg')
+  await field(page, 'Company and address').blur()
+  await expect.poll(() => server.decisions).toEqual([{ action: 'edit', text: '', etag: 'x', recipient: ['Muster AG', '20095 Hamburg'] }])
+  await field(page, 'Subject').fill('')
+  await field(page, 'Subject').blur()
+  await expect(field(page, 'Subject')).toHaveValue('Bewerbung als Job 1')
+  expect(server.decisions).toHaveLength(1)
+})
+
+test('what you type during a save stays, and it is saved after it', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  const goOn: (() => void)[] = []
+  await page.route('**/api/letters/1/decision', async (route) => {
+    await new Promise<void>(resolve => goOn.push(resolve))
+    await route.fallback()
+  })
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('Eins')
+  await field(page, 'Paragraph 2').focus() // leaves the field, and that saves it
+  await expect(page.getByText('Checking ...')).toBeAttached()
+  await expect.poll(() => goOn.length).toBe(1)
+  await field(page, 'Paragraph 2').fill('Zwei')
+  await field(page, 'Paragraph 3').focus()
+  await field(page, 'Paragraph 3').pressSequentially(' und drei')
+  expect(goOn).toHaveLength(1) // never two at the same time
+  goOn[0]!()
+  await expect.poll(() => goOn.length).toBe(2)
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Eins und drei')
+  await field(page, 'Paragraph 3').blur()
+  goOn[1]!()
+  await expect(page.getByText('Checking ...')).toHaveCount(0)
+  await expect(field(page, 'Paragraph 2')).toHaveValue('Zwei')
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Eins und drei')
+  expect(server.letters[0]!.paragraphs.map(one => one.text)).toEqual(['Sehr geehrte Damen und Herren,', 'Zwei', 'Eins und drei'])
+  expect(server.decisions.map(one => one.etag)).toEqual(['x', 'v2'])
+})
+
+test('"Undo" goes back one step at a time, also after a look at Home', async ({ page }) => {
+  await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Ich habe einen Bachelor in Medieninformatik.')
+  await expect(undo(page)).toHaveCount(0)
+  for (const words of ['Eins', 'Zwei']) {
+    await field(page, 'Paragraph 3').fill(words)
+    await field(page, 'Paragraph 3').blur()
+    await expect(undo(page)).toBeVisible()
+  }
+  // This one isn't saved yet. The click on "Undo" leaves the field, and the button doesn't move.
+  await field(page, 'Paragraph 3').fill('Drei')
+  await undo(page).click()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Zwei')
+  await page.locator('main').getByRole('link', { name: 'Home' }).click()
+  await page.getByRole('link', { name: 'Review letter' }).click()
+  await undo(page).click()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Eins')
+  await undo(page).click()
+  await expect(field(page, 'Paragraph 3')).toHaveValue('Ich habe einen Bachelor in Medieninformatik.')
+  await expect(undo(page)).toHaveCount(0)
+})
+
+test('"Undo" never deletes what another window has done', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('Eins')
+  await field(page, 'Paragraph 3').blur()
+  await expect(undo(page)).toBeVisible()
+  server.letters = [edited(server.letters[0]!, { text: 'Aus dem anderen Fenster' })]
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(field(page, 'Paragraph 1')).toHaveValue('Aus dem anderen Fenster')
+  await expect(undo(page)).toHaveCount(0)
+})
+
+test('if you leave the page and the save fails, your text is in a message', async ({ page }) => {
+  const server = await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 3').fill('Mein neuer Satz')
+  server.isDown = true
+  await page.locator('main').getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText('Mein neuer Satz', { exact: true })).toBeVisible()
+})
+
+test('the browser asks before it closes a tab with a change that isn\'t saved', async ({ page }) => {
+  await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  /** Whether the page would hold the browser back. */
+  const asks = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  await expect(field(page, 'Paragraph 3')).toBeVisible()
+  expect(await asks()).toBe(false)
+  await field(page, 'Paragraph 3').fill('Eins')
+  expect(await asks()).toBe(true)
+  await field(page, 'Paragraph 3').blur()
+  await expect(undo(page)).toBeVisible()
+  expect(await asks()).toBe(false)
+})
+
+test('the invisible copy of a text is as big as its field, so a wave is under its words', async ({ page, isMobile }) => {
+  const long = 'Von 2014 bis 2026 habe ich an einem Dokumentenverarbeitungssystemwicklungsprojekt mitgearbeitet, und zwar „fließend“  mit zwei Leerzeichen.\nNeue Zeile '
+  await answerLetters(page, [review({ paragraphs: [{ text: long, facts: [], problems: [] }] })])
+  await page.goto('/letters/1')
+  await field(page, 'Paragraph 1').focus()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.press('Enter') // the empty last line needs its height too
+  for (const width of [320, 390, 1136, 1280]) {
+    await page.setViewportSize({ width, height: 832 })
+    const sizes = await text(page).locator('textarea').evaluateAll(all => all.map(one => ({ scroll: one.scrollHeight, height: one.clientHeight, font: Number.parseFloat(getComputedStyle(one).fontSize) })))
+    for (const { scroll, height, font } of sizes) {
+      expect(scroll, `nothing is cut off at ${width} px`).toBe(height)
+      if (isMobile && width < 1136) expect(font, 'with less, a phone zooms into the page').toBeGreaterThanOrEqual(16)
+    }
+  }
+})
+
+test('nobody can type into a letter that is written, approved or has no text', async ({ page }) => {
+  const server = await answerLetters(page, [])
+  for (const one of [letter('1', writing()), letter('1', { kind: 'exported' }), letter('1', { kind: 'failed', failed_step: 'draft', reason: null }, { paragraphs: [], pages: 0 })]) {
+    server.letters = [one]
+    await page.goto('/letters/1')
+    await expect(field(page, 'Subject')).not.toBeEditable()
+  }
 })
