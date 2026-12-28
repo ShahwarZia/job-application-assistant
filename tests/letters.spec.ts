@@ -25,6 +25,7 @@ test('while a letter is written, the page asks only for this one', async ({ page
   await page.clock.install()
   const server = await answerLetters(page, [letter('1', writing()), letter('2', { kind: 'queued', before: 1 })])
   await page.goto('/')
+  await expect(head(page, 'Being written')).toContainText('2') // the list is there
   await untilAsked(page, () => server.asked.filter(path => path === '/letters/1').length > 1)
   expect(server.asked.filter(path => path === '/letters')).toHaveLength(1)
 
