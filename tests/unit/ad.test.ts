@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
-import { adLines, jobNote, markWords } from '../../app/utils/ad'
-import { job } from '../answers'
+import { adLines, markWords } from '../../app/utils/ad'
 
 const marked = (text: string, words: string[]) => markWords(text, words).filter(piece => piece.marked).map(piece => piece.text)
 
@@ -33,10 +32,4 @@ test('the longer skill wins, and small letters and line breaks count for nothing
 test('no text gets lost', () => {
   const text = 'Mit Vue 3 und TypeScript.'
   for (const words of [[], [''], ['Vue 3', 'TypeScript']]) expect(markWords(text, words).map(piece => piece.text).join('')).toBe(text)
-})
-
-test('the line below the title says how well the job fits', () => {
-  expect(jobNote(job('1'))).toBe('Muster GmbH, 2 of your skills')
-  expect(jobNote(job('1', { skill_hits: [] }))).toBe('Muster GmbH, none of your skills')
-  expect(jobNote(job('1', { languages: [{ language: 'English', required_level: 'C2', optional: false, verdict: 'gap' }] }))).toBe('Muster GmbH, asks for better English')
 })

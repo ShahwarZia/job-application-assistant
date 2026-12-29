@@ -197,10 +197,10 @@ test('"Not for me" takes a job off the board, and "Undo" puts it in front again'
   await cards(page).nth(1).click()
   await page.getByRole('article', { name: 'Job 2' }).getByRole('button', { name: 'Not for me' }).click()
   await expect(cards(page)).toHaveText(['Job 3', 'Job 4', 'Job 1'])
-  await expect(page.getByText('Job 2 is off your board', { exact: true })).toBeVisible()
+  await expect(page.getByText('Job 2 is off your list', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(cards(page)).toHaveText(['Job 2', 'Job 3', 'Job 4', 'Job 1'])
-  await expect(page.getByText('Job 2 is off your board', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Job 2 is off your list', { exact: true })).toHaveCount(0)
 })
 
 test('"Undo" is there for 8 seconds', async ({ page }) => {
@@ -225,7 +225,7 @@ test('if a job can\'t be hidden, it stays and a message says why', async ({ page
   await expect(cards(page)).toHaveCount(2)
   server.isDown = true
   await page.getByRole('button', { name: 'Not for me' }).click()
-  await expect(page.getByText('The job is still on your board', { exact: true })).toBeVisible()
+  await expect(page.getByText('The job is still on your list', { exact: true })).toBeVisible()
   await expect(cards(page)).toHaveText(['Job 1', 'Job 2'])
 })
 

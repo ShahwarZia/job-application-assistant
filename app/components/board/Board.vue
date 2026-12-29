@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
-
 /** Home, as soon as your files are complete: the four columns, and which one is open. */
-const { searching, problem, openJobs } = useFoundJobs()
+const { searching, problem } = useFoundJobs()
 const { loaded, columns } = useBoard()
 const isDesk = useIsDesk()
 
-openJobs()
-// Another tab can have changed the list, or it has got old while this tab was open.
-useEventListener(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') openJobs() })
+useOpenJobs()
 
 // Without jobs, the column itself says what is wrong.
 const toast = useToast()

@@ -1,10 +1,6 @@
 import { expect, test } from 'vitest'
-import { languageGap, toColumns, whoseTurn } from '../../app/utils/columns'
-import type { FoundJob } from '../../app/types'
+import { stepOf, toColumns, whoseTurn } from '../../app/utils/columns'
 import { job, letter, writing } from '../answers'
-
-const english = (verdict: 'ok' | 'gap' | 'unclear', optional = false): FoundJob['languages'] =>
-  [{ language: 'English', required_level: 'C2', optional, verdict }]
 
 test('a job with a letter is not in "Found" any more, whatever happens to the letter', () => {
   const jobs = ['1', '2', '3', '4'].map(ref => job(ref))
@@ -12,19 +8,9 @@ test('a job with a letter is not in "Found" any more, whatever happens to the le
   expect(toColumns(jobs, letters).found.map(({ ref }) => ref)).toEqual(['4'])
 })
 
-test('a hidden job is not in "Found"', () => {
-  expect(toColumns([job('1', { is_hidden: true }), job('2')], []).found.map(({ ref }) => ref)).toEqual(['2'])
-})
-
-test('jobs that ask for better language skills come last, the others keep their order', () => {
-  const jobs = [job('1', { languages: english('gap') }), job('2'), job('3', { languages: english('ok') })]
-  expect(toColumns(jobs, []).found.map(({ ref }) => ref)).toEqual(['2', '3', '1'])
-})
-
-test('only a language that the job really needs is a gap', () => {
-  expect(languageGap(job('1', { languages: english('gap') }))).toBe('English')
-  expect(languageGap(job('1', { languages: english('gap', true) }))).toBeUndefined()
-  expect(languageGap(job('1', { languages: english('unclear') }))).toBeUndefined()
+test('a letter that has failed or stopped needs you, as one to review', () => {
+  const kinds = [writing(), { kind: 'queued', before: 1 }, { kind: 'review' }, { kind: 'stopped' }, { kind: 'failed', failed_step: 'draft', reason: null }, { kind: 'exported' }] as const
+  expect(kinds.map(state => stepOf(letter('1', state)))).toEqual(['writing', 'writing', 'you', 'you', 'you', 'approved'])
 })
 
 test('"Being written" starts with the letter that is written now, then comes the queue', () => {

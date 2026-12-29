@@ -23,7 +23,8 @@ test('Home shows the found jobs, with my skills in the ad', async ({ page }) => 
   await page.goto('/')
   await expect(head(page, 'Found')).toHaveAttribute('aria-expanded', 'true')
   const card = page.getByRole('article', { name: 'Frontend Entwickler Vue und TypeScript' })
-  await expect(card).toContainText('Beispiel Kliniksoftware GmbH, 4 of your skills')
+  await expect(card).toContainText('Beispiel Kliniksoftware GmbH, Berlin')
+  await expect(card).toContainText('4 of your skills')
   await expect(card.getByRole('list', { name: 'Your skills in this ad' }).getByRole('listitem')).toHaveText(['Vue 3', 'TypeScript', 'Node.js', 'Playwright'])
   await expect(card.getByRole('heading', { name: 'Ihre Aufgaben' })).toBeVisible()
   await expect(card.locator('.pencil-line').first()).toHaveText('Vue 3')
@@ -39,6 +40,21 @@ test('a job that is not for me stays off the board, also after a new search', as
   await page.reload()
   await expect(head(page, 'Found')).toHaveText(/5/)
   await expect(cards(page).first()).toHaveText('Webentwickler für barrierefreie Formulare')
+})
+
+test('on the page Jobs, the ad that has opened by itself stays while its letter is written', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto('/jobs')
+  const rows = page.getByRole('list', { name: 'Jobs', exact: true }).locator('> li')
+  await expect(rows).toHaveCount(6)
+  await expect(rows.last()).toContainText('asks for English C2')
+  const card = page.getByRole('article', { name: 'Frontend Entwickler Vue und TypeScript' })
+  await card.getByRole('button', { name: 'Write letter' }).click()
+  await expect(card).toContainText('The model is writing it.')
+  await expect(card).toContainText(/0:0\d/)
+  await expect(rows.first()).toContainText('Being written')
+  await expect(card.getByRole('link', { name: 'Review letter' })).toBeVisible({ timeout: 40_000 })
+  await expect(rows.first()).toContainText('Needs you')
 })
 
 test('two letters are written one after the other, and one is approved', async ({ page, request, baseURL }) => {

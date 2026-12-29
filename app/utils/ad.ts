@@ -1,6 +1,3 @@
-import type { FoundJob } from '~/types'
-import { languageGap } from './columns'
-
 export interface AdLine { kind: 'heading' | 'item' | 'text', text: string }
 export interface Piece { text: string, marked: boolean }
 
@@ -25,10 +22,4 @@ export function markWords(text: string, words: string[]): Piece[] {
   const found = new RegExp(`(?<![\\p{L}\\p{N}])(${patterns.join('|')})(?![\\p{L}\\p{N}])`, 'giu')
   // split() with a group gives the text and the found words in turns.
   return text.split(found).map((part, index) => ({ text: part, marked: index % 2 === 1 })).filter(piece => piece.text)
-}
-
-/** The line below the title: the company, and how well the job fits. */
-export function jobNote(job: FoundJob): string {
-  const gap = languageGap(job)
-  return `${job.employer}, ${gap ? `asks for better ${gap}` : `${job.skill_hits.length || 'none'} of your skills`}`
 }
