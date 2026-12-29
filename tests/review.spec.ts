@@ -337,7 +337,9 @@ test('if you leave the page and the save fails, your text is in a message', asyn
   server.isDown = true
   await page.locator('main').getByRole('link', { name: 'Home' }).click()
   await expect(page).toHaveURL('/')
-  await expect(page.getByText('Mein neuer Satz', { exact: true })).toBeVisible()
+  await expect(page.getByText('Mein neuer Satz', { exact: true }).first()).toBeVisible()
+  await page.waitForTimeout(300) // a second message would need a moment to get here
+  await expect(page.getByText('Mein neuer Satz', { exact: true })).toHaveCount(1)
 })
 
 test('the browser asks before it closes a tab with a change that isn\'t saved', async ({ page }) => {

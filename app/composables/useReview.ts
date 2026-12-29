@@ -122,6 +122,7 @@ export function useReview(runId: string) {
     if (isGone.value || hasLeft || (now && (now.etag !== seen.etag || isLocked(now.state)))) {
       tellWhatIsLost(seen, TITLES[decision.action], answer.problem)
       if (now) show(now)
+      else letter.value = undefined // or the next save would tell you the same again
     }
     // Your text stays in its field, so you can go on and try again.
     else toast.add({
@@ -147,7 +148,8 @@ export function useReview(runId: string) {
     clearTimeout(timer)
     const before = letter.value
     const changed = changes()
-    if (!before || !changed) return true
+    if (!before) return false // gone, so nothing can be decided about it
+    if (!changed) return true
     const counts = countPieces(fields.value) // you can type on while the API checks
     const now = await send({ action: 'edit', ...changed })
     if (!now) return false
