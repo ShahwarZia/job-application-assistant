@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
+import type { Letter } from '../app/types'
 import { cards, column, head } from './board'
 
 // These tests change the demo. So they run one after the other, and each one starts anew.
@@ -8,6 +10,14 @@ test.beforeEach(async ({ request }) => {
   for (const { run_id } of await (await request.get('/api/letters')).json()) await request.delete(`/api/letters/${run_id}`)
   for (const { ref } of (await (await request.get('/api/jobs')).json()).jobs) await request.post('/api/jobs/hidden', { data: { ref, hidden: false } })
 })
+
+/** Writes a letter without the page, for a test that begins with a finished one. */
+async function writeLetter(request: APIRequestContext, ref = '10000-0000000001-S'): Promise<Letter> {
+  const { run_id } = await (await request.post('/api/letters', { data: { ref } })).json()
+  const read = async (): Promise<Letter> => (await request.get(`/api/letters/${run_id}`)).json()
+  await expect.poll(async () => (await read()).state.kind, { timeout: 40_000 }).toBe('review')
+  return read()
+}
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
   await page.goto('/')
@@ -62,6 +72,120 @@ test('two letters are written one after the other, and one is approved', async (
   expect(others, 'the page asks no other server than ours').toEqual([])
 })
 
+test('the review shows the facts behind a letter, and what no fact shows', async ({ page, request }) => {
+  test.setTimeout(60_000)
+  const { run_id, etag, paragraphs } = await writeLetter(request)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Review letter' }).click()
+  const text = page.getByRole('region', { name: 'Text of the letter' })
+  await text.getByRole('textbox', { name: 'Paragraph 3' }).hover()
+  await expect(text.getByText('Ich habe den Kalender gebaut, in dem die Praxen')).toBeVisible()
+  await expect.poll(() => page.getByRole('button', { name: 'Page 1, make it bigger' }).locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+
+  // As if another window had changed it: a wrong year, and a sentence that no fact shows.
+  const changed = paragraphs.map(one => one.text.replace('2021', '2014').replace('gut Englisch.', 'gut Englisch. Mein Gehaltswunsch ist 60.000 Euro.')).join('\n\n')
+  expect((await request.post(`/api/letters/${run_id}/decision`, { data: { action: 'edit', text: changed, etag } })).status()).toBe(200)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(text.locator('.pencil-wave')).toHaveText(['2014', '60.000'])
+  await expect(text.getByText('"2014" is in none of your facts. Please check it', { exact: true })).toBeVisible()
+  await expect(text.getByText('Von 2021 bis 2026 habe ich als Softwareentwicklerin')).toBeVisible() // to compare the two
+  await expect(text.getByText('Typed by you', { exact: true })).toHaveCount(2)
+})
+
+test('a wrong year gets a wave and a reason, and "Undo" makes everything as before', async ({ page, request }) => {
+  const { run_id, paragraphs } = await writeLetter(request)
+  const at = paragraphs.findIndex(one => one.text.includes('2021'))
+  await page.goto(`/letters/${run_id}`)
+  const field = page.getByRole('textbox', { name: `Paragraph ${at + 1}` })
+  const picture = page.getByRole('button', { name: 'Page 1, make it bigger' }).locator('img')
+  const before = await picture.getAttribute('src')
+  await field.fill(paragraphs[at]!.text.replace('2021', '2014'))
+  await expect(page.locator('.pencil-wave')).toHaveText('2014') // by itself, after 1.5 seconds
+  await expect(page.getByText('"2014" is in none of your facts. Please check it')).toBeVisible()
+  await expect(picture).not.toHaveAttribute('src', before!) // the finished page is new too
+  await page.getByRole('button', { name: 'Undo my last change' }).click()
+  await expect(field).toHaveValue(paragraphs[at]!.text)
+  await expect(page.locator('.pencil-wave')).toHaveCount(0)
+  await expect(page.getByText('no problems found')).toBeVisible()
+  await expect(page.getByText('Typed by you')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Muster Praxissoftware GmbH' }).first()).toBeVisible()
+})
+
+test('with the same letter in two windows, the second one shows the text of the first', async ({ page, context, request }) => {
+  const { run_id } = await writeLetter(request)
+  const other = await context.newPage()
+  for (const one of [page, other]) await one.goto(`/letters/${run_id}`)
+  const last = (one: typeof page) => one.getByRole('textbox', { name: /^Paragraph/ }).last()
+  await last(other).fill('Aus dem zweiten Fenster')
+  await last(page).fill('Viele Grüße')
+  await last(page).blur()
+  await last(other).blur()
+  await expect(other.getByText('This is not saved', { exact: true })).toBeVisible()
+  await expect(other.getByText('Aus dem zweiten Fenster', { exact: true })).toBeVisible()
+  await expect(last(other)).toHaveValue('Viele Grüße')
+  await other.waitForTimeout(5500) // other messages go after five seconds
+  await expect(other.getByText('Aus dem zweiten Fenster', { exact: true })).toBeVisible()
+})
+
+test('if the server gives no answer, my text stays in its field, and "Try again" saves it', async ({ page, request }) => {
+  const { run_id } = await writeLetter(request)
+  await page.goto(`/letters/${run_id}`)
+  const last = page.getByRole('textbox', { name: /^Paragraph/ }).last()
+  await expect(last).toHaveValue('Mit freundlichen Grüßen')
+  await page.route('**/api/letters/**', route => route.abort())
+  await last.fill('Viele Grüße')
+  await last.blur()
+  await expect(page.getByText('Your change is not saved', { exact: true })).toBeVisible()
+  await expect(last).toHaveValue('Viele Grüße')
+  await page.unroute('**/api/letters/**')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('Your change is not saved', { exact: true })).toHaveCount(0)
+  await expect.poll(async () => (await (await request.get(`/api/letters/${run_id}`)).json()).text).toMatch(/Viele Grüße$/)
+})
+
+test('my last words are in the PDF, and it opens', async ({ page, request }) => {
+  const { run_id } = await writeLetter(request)
+  await page.goto(`/letters/${run_id}`)
+  const picture = page.getByRole('button', { name: 'Page 1, make it bigger' }).locator('img')
+  const before = await picture.getAttribute('src')
+  await page.getByRole('textbox', { name: /^Paragraph/ }).last().fill('Viele Grüße')
+  await page.getByRole('button', { name: 'Approve and save as PDF' }).click() // at once, before anything is saved
+  const link = page.getByRole('link', { name: 'Open PDF' })
+  await expect(link).toBeVisible()
+  await expect(picture).not.toHaveAttribute('src', before!) // now with the signature
+  const saved: Letter = await (await request.get(`/api/letters/${run_id}`)).json()
+  expect(saved.state.kind).toBe('exported')
+  expect(saved.paragraphs.at(-1)!.text).toBe('Viele Grüße')
+  expect((await request.get((await link.getAttribute('href'))!)).headers()['content-type']).toBe('application/pdf')
+})
+
+test('the new letter comes by itself, has my own sentence in it, and I can go back', async ({ page, request }) => {
+  test.setTimeout(90_000)
+  const { run_id, paragraphs } = await writeLetter(request)
+  const at = paragraphs.findIndex(one => one.text.includes('2021'))
+  await page.goto(`/letters/${run_id}`)
+  const mine = page.getByRole('textbox', { name: `Paragraph ${at + 1}` })
+  const text = paragraphs[at]!.text.replace('. ', '. Mein Gehaltswunsch ist 60.000 Euro. ')
+  await mine.fill(text)
+  await page.getByRole('textbox', { name: 'What should be different?' }).fill('kürzer')
+  await page.getByRole('button', { name: 'Send back' }).click()
+  await expect(page.getByText('The model is writing it.')).toBeVisible()
+  await expect(mine).not.toBeEditable()
+  const back = page.getByRole('button', { name: 'Back to the letter before' })
+  await expect(back).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('Typed by you').first()).toBeVisible()
+  const written: Letter = await (await request.get(`/api/letters/${run_id}`)).json()
+  expect(written.text).toContain('Mein Gehaltswunsch ist 60.000 Euro.')
+  expect(written.paragraphs.map(one => one.text)).not.toContain(text)
+
+  await page.locator('main').getByRole('link', { name: 'Home' }).click()
+  await page.getByRole('link', { name: 'Review letter' }).click()
+  await back.click()
+  await expect(mine).toHaveValue(text)
+  const { facts } = (await (await request.get(`/api/letters/${run_id}`)).json() as Letter).paragraphs[at]!
+  expect(facts).toEqual(expect.arrayContaining(paragraphs[at]!.facts))
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -74,6 +198,8 @@ test.describe('on a phone', () => {
     await expect(head(page, 'Found')).toHaveText(/5/)
     await expect(head(page, 'Needs you')).toHaveText(/1/, { timeout: 40_000 })
     await head(page, 'Needs you').tap()
-    await expect(page.getByRole('link', { name: 'Review letter' })).toBeVisible()
+    await page.getByRole('link', { name: 'Review letter' }).tap()
+    await page.getByRole('button', { name: 'Approve and save as PDF' }).tap()
+    await expect(page.getByRole('link', { name: 'Open PDF' })).toBeVisible()
   })
 })

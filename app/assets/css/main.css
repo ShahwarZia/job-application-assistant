@@ -22,10 +22,13 @@
   --color-approved: #a4b69a;
 
   --color-paper: #ffffff;
+  --color-paper-near: #f6f9f4; /* the mouse is over a part of the letter: you can type there */
+  --color-paper-typing: #edf4ea; /* the cursor is in it */
   --color-ink: #10140f;
   --color-soft: #394036; /* the second text colour, readable on every shade */
   --color-line: #8b9686;
   --color-nothing: #66725f; /* the 0 of an empty step on a phone */
+  --color-closed: #55624f; /* the title of a tab that isn't open */
 
   /* The text of a letter, as in the PDF. */
   --color-letter: #1a1a1a;
@@ -87,6 +90,10 @@
 
 @layer base {
   body { line-height: 1.35; }
+
+  /* On a phone, a bar covers the bottom. So the Tab key and the cursor must not stop behind it. */
+  html { scroll-padding-bottom: 6rem; }
+  @variant desk { html { scroll-padding-bottom: 0; } }
 
   /*
    * Nothing bounces: past the end of an area, the browser would pull the whole app along,

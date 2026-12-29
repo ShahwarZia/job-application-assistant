@@ -1,4 +1,5 @@
 import type { Letter, LetterState, LetterSummary } from '~/types'
+import { problemsOf } from './review'
 
 const many = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
@@ -57,8 +58,24 @@ export function whyInDetail(state: LetterState): string {
 }
 
 export function countProblems(letter: Letter): string {
-  const count = letter.problems.length + letter.paragraphs.reduce((sum, paragraph) => sum + paragraph.problems.length, 0)
+  const count = problemsOf(letter).length
   return count ? `${many(count, 'problem')} found` : 'no problems found'
+}
+
+/** The letters whose job or company has all the words that you search for, in any order. */
+export function findLetters(letters: LetterSummary[], wanted: string): LetterSummary[] {
+  const words = wanted.toLowerCase().split(/\s+/).filter(Boolean)
+  return letters.filter((letter) => {
+    const { title, employer } = toCard(letter)
+    const text = `${title} ${letter.job?.title ?? ''} ${employer}`.toLowerCase()
+    return words.every(word => text.includes(word))
+  })
+}
+
+/** For example "27 December", and with the year if it isn't this one. */
+export function dayOf(time: string, now = new Date()): string {
+  const day = new Date(time)
+  return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: day.getFullYear() === now.getFullYear() ? undefined : 'numeric' })
 }
 
 /** The time since the start, for example "1:50". */

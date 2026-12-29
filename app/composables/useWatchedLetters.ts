@@ -19,7 +19,7 @@ export function useWatchedLetters() {
 
   async function ask() {
     const now = columns.value.writing.find(letter => letter.state.kind === 'writing')
-    const letter = now && await loadLetter(now.run_id)
+    const letter = now && (await loadLetter(now.run_id)).letter
     // It is done, so the next one has its turn. Or it is gone, or the API gives no answer.
     if (letter?.state.kind !== 'writing') await loadLetters()
     timer = undefined

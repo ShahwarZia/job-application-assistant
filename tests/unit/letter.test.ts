@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { clock, countProblems, stepText, toCard, whyInDetail, whyItStopped } from '../../app/utils/letter'
+import { clock, countProblems, dayOf, findLetters, stepText, toCard, whyInDetail, whyItStopped } from '../../app/utils/letter'
 import type { LetterState } from '../../app/types'
 import { letter } from '../answers'
 
@@ -37,4 +37,22 @@ test('the clock shows minutes and seconds, and never a time before the start', (
 
 test('an old letter without a job still has a card', () => {
   expect(toCard(letter('1', { kind: 'stopped' }, { job: null }))).toMatchObject({ id: '1', title: 'Unknown job', employer: '' })
+})
+
+test('a day has its year only if it isn\'t this one', () => {
+  const now = new Date('2026-12-28T12:00:00Z')
+  expect(dayOf('2026-12-27T12:00:00Z', now)).toBe('27 December')
+  expect(dayOf('2025-12-27T12:00:00Z', now)).toBe('27 December 2025')
+})
+
+test('a search finds the words in the job and the company, in any order', () => {
+  const one = (id: string, title: string, employer: string) => letter(id, { kind: 'review' }, { job: { ref: id, title: `${title} (m/w/d)`, short_title: title, employer, link: '' } })
+  const letters = [one('1', 'Frontend Entwickler Vue', 'Muster Bürgerportal GmbH'), one('2', 'Python Entwickler', 'Muster AG'), letter('3', { kind: 'review' }, { job: null })]
+  const found = (wanted: string) => findLetters(letters, wanted).map(({ run_id }) => run_id)
+  expect(found(' ')).toEqual(['1', '2', '3'])
+  expect(found('bürger')).toEqual(['1'])
+  expect(found('  muster ENTWICKLER ')).toEqual(['1', '2'])
+  expect(found('muster vue')).toEqual(['1'])
+  expect(found('muster vue java')).toEqual([])
+  expect(found('undefined'), 'a letter without its job').toEqual([])
 })

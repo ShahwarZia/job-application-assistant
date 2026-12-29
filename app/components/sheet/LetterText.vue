@@ -17,8 +17,7 @@ defineProps<{ letter: Letter, address?: boolean }>()
     <p v-if="address" class="mb-[1.8em] whitespace-pre-line">{{ letter.recipient.join('\n') }}</p>
     <p class="mb-[0.9em] text-[1.08em] font-semibold">{{ letter.subject[0] }}</p>
     <p v-for="(paragraph, index) in letter.paragraphs" :key="index" class="mb-[0.72em] whitespace-pre-line">
-      <!-- A problem without words is about the whole paragraph. -->
-      <MarkedText :text="paragraph.text" :words="paragraph.problems.map(problem => problem.words || paragraph.text)" look="pencil-wave" />
+      <MarkedText :text="paragraph.text" :words="wrongWords(paragraph)" look="pencil-wave" />
     </p>
   </div>
 </template>
