@@ -109,6 +109,37 @@ test('if the job board gives no answer, my words are still in the fields and the
   await expect(page.getByText('The job board gives no answer. These jobs are from today at')).toBeVisible()
 })
 
+test('a job that is not for me goes into its own tab, and comes back from there', async ({ page }) => {
+  await page.goto('/jobs')
+  const title = 'Frontend Entwickler Vue und TypeScript'
+  await page.getByRole('article', { name: title }).getByRole('button', { name: 'Not for me' }).click()
+  await expect(rows(page)).toHaveCount(5)
+  await expect(page.getByRole('article', { name: 'Webentwickler für barrierefreie Formulare' })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: '1 not for me' }).click()
+  await page.getByRole('article', { name: title }).getByRole('button', { name: 'Put it back on the list' }).click()
+  await expect(rows(page)).toHaveCount(6)
+  await expect(page.getByRole('button', { name: '1 not for me' })).toHaveCount(0)
+})
+
+test('the switch hides the job that asks for better English, here and on Home, also after a reload', async ({ page }) => {
+  await page.goto('/jobs')
+  await rows(page).last().getByRole('link').click()
+  await expect(page.getByRole('article').locator('.pencil-wave').first()).toContainText('Englisch')
+  const hide = page.getByRole('switch', { name: 'Hide 1 job that asks for better English' })
+  await hide.focus()
+  await page.keyboard.press('Space')
+  await expect(rows(page)).toHaveCount(5)
+  await page.reload()
+  await expect(rows(page)).toHaveCount(5)
+  await expect(hide).toBeChecked()
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(head(page, 'Found')).toHaveText(/5/)
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click()
+  await hide.click()
+  await expect(rows(page)).toHaveCount(6)
+})
+
 test('two letters are written one after the other, and one is approved', async ({ page, request, baseURL }) => {
   test.setTimeout(90_000)
   const others: string[] = []

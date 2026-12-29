@@ -1,6 +1,9 @@
 import type { FoundJob } from '~/types'
 
-/** "Not for me" on the card of a job. If it doesn't work, a message says why and the job stays. */
+/**
+ * "Not for me" and the way back. Both answer whether it has worked. If not, a message says why
+ * and the job stays where it was.
+ */
 export function useJobButtons() {
   const { hideJob } = useFoundJobs()
   const toast = useToast()
@@ -16,15 +19,16 @@ export function useJobButtons() {
       title: `${job.short_title} is off your list`,
       duration: 8000,
       orientation: 'horizontal',
-      actions: [{ label: 'Undo', size: 'lg', variant: 'link', class: 'text-pencil-200 hover:text-paper active:text-paper', onClick: () => bringBack(job, afterUndo) }],
+      actions: [{ label: 'Undo', size: 'lg', variant: 'link', class: 'text-pencil-200 hover:text-paper active:text-paper', onClick: async () => { if (await bringBack(job)) afterUndo?.() } }],
     })
+    return !problem
   }
 
-  async function bringBack(job: FoundJob, afterUndo?: () => void) {
+  async function bringBack(job: FoundJob) {
     const problem = await hideJob(job.ref, false)
     if (problem) toast.add({ title: 'The job is still off your list', description: problem })
-    else afterUndo?.()
+    return !problem
   }
 
-  return { drop }
+  return { drop, bringBack }
 }

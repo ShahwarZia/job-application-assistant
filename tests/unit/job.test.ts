@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { gapText, jobNote, placeText, wantedJobs } from '../../app/utils/job'
+import { askText, gapText, jobNote, placeText, wantedJobs } from '../../app/utils/job'
 import type { FoundJob } from '../../app/types'
 import { job } from '../answers'
 
@@ -10,6 +10,7 @@ const german = english({ language: 'German', required_level: 'C1' })
 test('hidden jobs are left out, those with a language gap come last, the others keep their order', () => {
   const jobs = [job('1', { languages: [english()] }), job('2'), job('3', { is_hidden: true }), job('4', { languages: [english({ verdict: 'ok' })] })]
   expect(wantedJobs(jobs).map(({ ref }) => ref)).toEqual(['2', '4', '1'])
+  expect(wantedJobs(jobs, true).map(({ ref }) => ref)).toEqual(['2', '4'])
 })
 
 test('only a language that the job really needs is a gap', () => {
@@ -29,4 +30,11 @@ test('the note says how well the job fits, and the place can have no city', () =
   expect(jobNote(job('1', { languages: [english()] }))).toBe('Muster GmbH, asks for English C2')
   expect(placeText(job('1'))).toBe('Muster GmbH, Berlin')
   expect(placeText(job('1', { city: null }))).toBe('Muster GmbH')
+})
+
+test('the switch names the language only if all jobs ask for the same one', () => {
+  const [one, other] = [job('1', { languages: [english()] }), job('2', { languages: [german] })]
+  expect(askText([one])).toBe('1 job that asks for better English')
+  expect(askText([one, one])).toBe('2 jobs that ask for better English')
+  expect(askText([one, other])).toBe('2 jobs that ask for a language you don\'t speak well enough')
 })

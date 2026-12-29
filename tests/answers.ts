@@ -110,7 +110,7 @@ export async function answerLetters(page: Page, letters: Letter[]) {
  */
 export async function answerJobs(page: Page, jobs: FoundJob[], searchedAt: string | null = new Date().toISOString()) {
   const profile: UsedSearch = { search_terms: ['Frontend Entwickler'], where: 'Berlin', radius_km: 25, is_own: false }
-  const server = { jobs, searchedAt, search: searchedAt ? profile : null, more: 0, searches: 0, sent: [] as NewSearch[], isDown: false, adText: 'Der Titel\nWir arbeiten mit Vue 3.' }
+  const server = { jobs, searchedAt, search: searchedAt ? profile : null, more: 0, searches: 0, sent: [] as NewSearch[], isDown: false, adText: 'Der Titel\nWir arbeiten mit Vue 3.', sentence: '' }
   const list = () => ({ searched_at: server.searchedAt, search: server.search, counts: { searches: 1, failed_searches: 0, found: 1, read: 1, failed: 0, gone: 0, not_read: 0, more_on_board: server.more }, jobs: server.searchedAt ? server.jobs : [] })
   await page.route('**/api/jobs{,/*}', (route) => {
     const path = new URL(route.request().url()).pathname.slice('/api/jobs'.length)
@@ -129,7 +129,7 @@ export async function answerJobs(page: Page, jobs: FoundJob[], searchedAt: strin
     }
     if (['', '/search', '/hidden'].includes(path)) return route.fulfill({ json: list() })
     const found = server.jobs.find(one => path === `/${one.ref}`)
-    return route.fulfill({ json: { ...found, external_url: null, ad_text: server.adText, truncated: false } })
+    return route.fulfill({ json: { ...found, languages: found?.languages.map(language => ({ ...language, sentence: server.sentence })), external_url: null, ad_text: server.adText, truncated: false } })
   })
   return server
 }

@@ -231,3 +231,69 @@ test('if the job board has more jobs than the app has read, the end of the list 
   await tab(page, '1 new').click()
   await expect(page.getByText('The job board has up to')).toHaveCount(0)
 })
+
+test('after "Not for me" the next job opens, and "Undo" opens the job again', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone shows no ad beside the list')
+  await answerJobs(page, jobs(4))
+  await answerLetters(page, [])
+  await page.goto('/jobs?job=3')
+  const asked: string[] = []
+  page.on('request', one => asked.push(new URL(one.url()).pathname))
+  await ad(page, 'Job 3').getByRole('button', { name: 'Not for me' }).press('Enter')
+  await expect(ad(page, 'Job 4')).toBeFocused()
+  await expect(page).toHaveURL('/jobs?job=4')
+  await expect(tab(page, '3 jobs')).toBeVisible()
+  await expect(tab(page, '1 not for me')).toBeVisible()
+  expect(asked).not.toContain('/api/jobs/1') // the best job has not opened in between
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(ad(page, 'Job 3')).toBeVisible()
+  await expect(tab(page, '1 not for me')).toHaveCount(0)
+})
+
+test('jobs that are not for me have a tab, and its last job takes me back to the list', async ({ page, isMobile }) => {
+  await answerJobs(page, [job('1'), job('2', { is_hidden: true }), job('3', { is_hidden: true })])
+  await answerLetters(page, [])
+  await page.goto('/jobs')
+  await tab(page, '2 not for me').click()
+  await expect(rows(page).getByRole('link')).toHaveText(['Job 2', 'Job 3'])
+  if (isMobile) return
+  await ad(page, 'Job 2').getByRole('button', { name: 'Put it back on the list' }).click()
+  await ad(page, 'Job 3').getByRole('button', { name: 'Put it back on the list' }).click()
+  await expect(tab(page, '3 jobs')).toHaveAttribute('aria-pressed', 'true')
+  await expect(ad(page, 'Job 3').getByRole('button', { name: 'Write letter' })).toBeVisible()
+  await ad(page, 'Job 3').getByRole('button', { name: 'Not for me' }).click()
+  await expect(tab(page, '2 jobs')).toHaveAttribute('aria-pressed', 'true') // the closed tab doesn't open by itself
+})
+
+test('if a job can\'t be hidden, it stays open and a message says why', async ({ page }) => {
+  const server = await answerJobs(page, jobs(3))
+  await answerLetters(page, [])
+  await page.goto('/jobs?job=2')
+  await expect(ad(page, 'Job 2')).toBeVisible()
+  server.isDown = true
+  await ad(page, 'Job 2').getByRole('button', { name: 'Not for me' }).click()
+  await expect(page.getByText('The job is still on your list', { exact: true })).toBeVisible()
+  await expect(ad(page, 'Job 2')).toBeVisible()
+  await expect(page).toHaveURL('/jobs?job=2')
+})
+
+test('if the switch hides all jobs, both pages say why there are none', async ({ page }) => {
+  await answerJobs(page, [job('1', { languages: [...gap] }), job('2', { languages: [...gap] })])
+  await answerLetters(page, [])
+  await page.goto('/jobs')
+  await page.getByRole('switch', { name: 'Hide 2 jobs that ask for better English' }).click()
+  await expect(page.getByText('You hide 2 jobs that ask for better English.')).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByText('No more jobs here. On the page Jobs, you hide 2 jobs that ask for better English.')).toBeVisible()
+  await expect(cards(page)).toHaveCount(0)
+})
+
+test('a wave stands under the sentence that asks for better English, also over two lines', async ({ page }) => {
+  const server = await answerJobs(page, [job('1', { languages: [...gap] })])
+  server.adText = 'Der Titel\nWir arbeiten mit Vue 3. Sie sprechen verhandlungssicheres\nEnglisch in Wort und Schrift. Sie helfen gern.'
+  server.sentence = 'Sie sprechen verhandlungssicheres Englisch in Wort und Schrift.'
+  await answerLetters(page, [])
+  await page.goto('/jobs?job=1')
+  await expect(ad(page, 'Job 1').locator('.pencil-wave')).toHaveText(['Sie sprechen verhandlungssicheres', 'Englisch in Wort und Schrift.'])
+  await expect(ad(page, 'Job 1').locator('.pencil-line')).toHaveText('Vue 3')
+})

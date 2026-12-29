@@ -2,7 +2,7 @@
 import type { FoundJob, LetterSummary } from '~/types'
 
 /** One job: how well it fits, the next step for it, and the ad itself. Home and Jobs both show it. */
-const { job, letter = undefined } = defineProps<{ job: FoundJob, letter?: LetterSummary, drop: () => unknown }>()
+const { job, letter = undefined, bringBack = undefined } = defineProps<{ job: FoundJob, letter?: LetterSummary, drop: () => unknown, bringBack?: () => unknown }>()
 const { write, tryAgain } = useLetterButtons()
 </script>
 
@@ -16,7 +16,8 @@ const { write, tryAgain } = useLetterButtons()
       <SkillBadges :skills="job.skill_hits" class="mt-2.5" />
     </template>
     <template #actions>
-      <template v-if="!letter">
+      <UButton v-if="job.is_hidden" class="flex-1" color="neutral" variant="outline" loading-auto @click="bringBack">Put it back on the list</UButton>
+      <template v-else-if="!letter">
         <UButton class="flex-1" loading-auto @click="write(job.ref)">Write letter</UButton>
         <UButton color="neutral" variant="outline" loading-auto @click="drop">Not for me</UButton>
       </template>

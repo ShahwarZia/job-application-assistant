@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { adLines, markWords } from '../../app/utils/ad'
+import { adLines, markSentences, markWords } from '../../app/utils/ad'
 
 const marked = (text: string, words: string[]) => markWords(text, words).filter(piece => piece.marked).map(piece => piece.text)
 
@@ -32,4 +32,12 @@ test('the longer skill wins, and small letters and line breaks count for nothing
 test('no text gets lost', () => {
   const text = 'Mit Vue 3 und TypeScript.'
   for (const words of [[], [''], ['Vue 3', 'TypeScript']]) expect(markWords(text, words).map(piece => piece.text).join('')).toBe(text)
+})
+
+test('a sentence is marked in its line, also if the ad has broken it over two', () => {
+  const marks = (lines: string[], sentence: string) => markSentences(lines, [sentence]).map(pieces => pieces.filter(piece => piece.marked).map(piece => piece.text))
+  expect(marks(['Ihr Profil', 'Sehr gutes Deutsch. Freude am Team.'], 'Sehr gutes Deutsch.')).toEqual([[], ['Sehr gutes Deutsch.']])
+  expect(marks(['Wir bauen. Sie sprechen sehr gutes', 'Deutsch (C1). Sie helfen.'], 'Sie sprechen sehr gutes Deutsch (C1).')).toEqual([['Sie sprechen sehr gutes'], ['Deutsch (C1).']])
+  expect(marks(['Sie sprechen sehr gutes Deutsch'], 'Sie sprechen sehr gu…')).toEqual([['Sie sprechen sehr']]) // cut by the API
+  expect(markSentences(['a', '', 'b'], [''])).toEqual([[{ text: 'a', marked: false }], [], [{ text: 'b', marked: false }]])
 })

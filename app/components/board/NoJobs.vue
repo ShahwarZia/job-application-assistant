@@ -3,6 +3,10 @@
 defineProps<{ small?: boolean }>()
 const { searching, problem, openJobs } = useFoundJobs()
 const { loaded } = useBoard()
+const { withGap, hidesGaps } = useJobList()
+const { letters } = useLetters()
+/** Without this, you could not see why there are no jobs, because the switch is on the page Jobs. */
+const hidden = computed(() => hidesGaps.value ? toColumns(withGap.value, letters.value ?? []).found : [])
 </script>
 
 <template>
@@ -10,6 +14,7 @@ const { loaded } = useBoard()
   <BoardHint :small="small" role="status">
     <template v-if="searching">The app searches for jobs. This takes a few seconds.</template>
     <template v-else-if="problem">{{ problem }}</template>
+    <template v-else-if="loaded && hidden.length">No more jobs here. On the page Jobs, you hide {{ askText(hidden) }}.</template>
     <template v-else-if="loaded">No more jobs here. The app searches again tomorrow.</template>
     <template v-if="problem && !searching" #action><UButton color="neutral" variant="outline" @click="openJobs">Try again</UButton></template>
   </BoardHint>

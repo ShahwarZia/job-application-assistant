@@ -37,6 +37,10 @@ export default defineAppConfig({
       variants: { variant: { none: 'bg-paper' }, size: { xl: { base: 'px-4.5 text-base' } } },
       defaultVariants: { size: 'xl', variant: 'none' },
     },
+    switch: {
+      slots: { base: 'cursor-pointer data-[state=unchecked]:bg-line', thumb: 'bg-paper shadow-none', label: 'cursor-pointer font-normal' },
+      defaultVariants: { size: 'xl' },
+    },
     toast: {
       slots: {
         root: 'bg-ink ring-0 shadow-none py-3 pl-5 pr-3',
