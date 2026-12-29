@@ -20,6 +20,8 @@ const text = (page: Page) => page.getByRole('region', { name: 'Text of the lette
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true })
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo my last change' })
 const place = (page: Page, name: string) => text(page).getByRole('button', { name })
+/** On a phone, the finished page is a tab of its own. */
+const openPage = async (page: Page, isMobile: boolean) => { if (isMobile) await page.getByRole('button', { name: 'Finished page' }).tap() }
 const picture = (page: Page) => page.getByRole('button', { name: 'Page 1, make it bigger' })
 
 test('a paragraph shows the places of its facts, and the facts while you look at it', async ({ page, isMobile }) => {
@@ -28,7 +30,20 @@ test('a paragraph shows the places of its facts, and the facts while you look at
   await expect(place(page, 'Muster Praxissoftware GmbH')).toBeVisible()
   await expect(text(page).getByText(FACTS.F1!.text)).toHaveCount(0)
 
-  // With the keyboard, on both sizes: from a paragraph to its places, and to the next one.
+  // With the keyboard, on both sizes. On a phone the facts push the text down, so they wait for a tap.
+  if (isMobile) {
+    await field(page, 'Paragraph 2').focus()
+    await page.keyboard.press('Tab')
+    await expect(place(page, 'Muster Praxissoftware GmbH')).toBeFocused()
+    await expect(text(page).getByText(FACTS.F1!.text)).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
+    await place(page, 'Education').tap()
+    await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible() // or the text would jump up
+    await place(page, 'Muster Praxissoftware GmbH').tap()
+    await expect(text(page).getByText(FACTS.F1!.text)).toHaveCount(0)
+    return
+  }
   await field(page, 'Paragraph 2').focus()
   await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
   await page.keyboard.press('Tab')
@@ -38,7 +53,6 @@ test('a paragraph shows the places of its facts, and the facts while you look at
   await expect(text(page).getByText(FACTS.F2!.text).last()).toBeVisible()
   await expect(text(page).getByText(FACTS.F1!.text)).toHaveCount(0)
 
-  if (isMobile) return
   const below = (await text(page).getByText('Ich habe einen Bachelor').first().boundingBox())!
   await field(page, 'Paragraph 2').hover()
   await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
@@ -61,7 +75,7 @@ test('with a problem, the words have a wave, and the reason and all facts are th
   await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
   await expect(text(page).getByText('"60.000" is in none of your facts. Please check it', { exact: true })).toBeVisible()
   await expect(text(page).getByText('Typed by you', { exact: true })).toBeVisible()
-  await expect(page.getByText('the letter needs 2 pages')).toBeVisible()
+  await expect(page.getByText('the letter needs 2 pages').filter({ visible: true })).toHaveCount(1)
 })
 
 test('at the top stands what to check about the address and what is missing', async ({ page }) => {
@@ -98,12 +112,13 @@ test('a mark is at the height of its first line, in each width', async ({ page }
   }
 })
 
-test('the finished page gets bigger with a click, and the ad is only loaded when you open it', async ({ page }) => {
+test('the finished page gets bigger with a click, and the ad is only loaded when you open it', async ({ page, isMobile }) => {
   await answerLetters(page, [review()])
   await answerJobs(page, [job('1')])
   const ads: string[] = []
   page.on('request', (one) => { if (one.url().endsWith('/api/jobs/1')) ads.push(one.url()) })
   await page.goto('/letters/1')
+  await openPage(page, isMobile)
   await picture(page).click()
   await expect(page.getByRole('dialog', { name: 'Page 1' }).getByRole('img', { name: 'Page 1 of the finished letter' })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -116,7 +131,7 @@ test('the finished page gets bigger with a click, and the ad is only loaded when
   expect(ads).toHaveLength(1)
 })
 
-test('the old picture stays until the new one is there, and it is freed then', async ({ page }) => {
+test('the old picture stays until the new one is there, and it is freed then', async ({ page, isMobile }) => {
   await page.addInitScript(() => {
     const freed: string[] = []
     Object.assign(window, { freed })
@@ -131,6 +146,7 @@ test('the old picture stays until the new one is there, and it is freed then', a
     await route.fallback()
   })
   await page.goto('/letters/1')
+  await openPage(page, isMobile)
   const image = picture(page).locator('img')
   const before = (await image.getAttribute('src'))!
 
@@ -145,23 +161,26 @@ test('the old picture stays until the new one is there, and it is freed then', a
   await expect(page.getByText('Your signature comes in when you approve it.')).toHaveCount(0)
 })
 
-test('if a page can\'t be drawn, it says why, and "Try again" asks again', async ({ page }) => {
+test('if a page can\'t be drawn, it says why, and "Try again" asks again', async ({ page, isMobile }) => {
   await answerLetters(page, [review()])
   let isBroken = true
   await page.route('**/api/letters/1/pages/1', route => isBroken ? route.fulfill({ status: 409, json: { detail: 'the PDF can\'t be made, the terminal says why' } }) : route.fallback())
   await page.goto('/letters/1')
+  await openPage(page, isMobile)
   await expect(page.getByText('The PDF can\'t be made, the terminal says why.')).toBeVisible()
   isBroken = false
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(picture(page)).toBeVisible()
 })
 
-test('a letter that is written shows its step here too, and then the text comes by itself', async ({ page }) => {
+test('a letter that is written shows its step here too, and then the text comes by itself', async ({ page, isMobile }) => {
   await page.clock.install()
   const server = await answerLetters(page, [letter('2', writing()), letter('1', { kind: 'queued', before: 1 }, { paragraphs: [], pages: 0 })])
   await page.goto('/letters/1')
   await expect(page.getByText('Waits for 1 letter before it.')).toBeVisible()
+  await openPage(page, isMobile)
   await expect(page.getByText('The page comes when the letter is ready.')).toBeVisible()
+  if (isMobile) await page.getByRole('button', { name: 'Text' }).tap()
   const until = (words: string) => expect.poll(async () => {
     await page.clock.fastForward(2000)
     return page.locator('main').textContent()
@@ -425,10 +444,10 @@ test('a new problem of the whole letter opens the finished page', async ({ page,
   await answerJobs(page, [job('1')])
   await page.route('**/api/letters/1/decision', route => route.fulfill({ json: { ...edited(review(), route.request().postDataJSON()), problems: ['the letter needs 2 pages'] } }))
   await page.goto('/letters/1')
-  await page.getByRole('button', { name: 'Job ad' }).click()
+  if (!isMobile) await page.getByRole('button', { name: 'Job ad' }).click()
   await field(page, 'Paragraph 3').fill('Eins')
   await (isMobile ? approve(page).tap() : approve(page).click())
-  await expect(page.getByText('the letter needs 2 pages')).toBeInViewport()
+  await expect(page.getByRole('region', { name: 'Finished page' }).getByText('the letter needs 2 pages')).toBeInViewport()
 })
 
 test('a click is not lost if the letter gets shorter when it leaves a field', async ({ page }) => {
@@ -462,7 +481,7 @@ test('no approval goes out if my last words can\'t be saved', async ({ page }) =
   expect(server.decisions).toEqual([])
 })
 
-test('an approved letter is locked, and leads to its PDF, the ad and the next letter', async ({ page }) => {
+test('an approved letter is locked, and leads to its PDF, the ad and the next letter', async ({ page, isMobile }) => {
   await answerSetup(page)
   await answerLetters(page, [review(), letter('2', { kind: 'review' })])
   await page.goto('/letters/1')
@@ -475,9 +494,10 @@ test('an approved letter is locked, and leads to its PDF, the ad and the next le
   await expect(openPdf(page)).toBeFocused()
   await expect(openPdf(page)).toHaveAttribute('href', '/api/letters/1/file')
   await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute('download', /.*/)
-  await expect(page.getByRole('region', { name: 'Finished page' }).getByRole('button', { name: 'Approved' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Approved' })).toBeVisible()
   await expect(page.getByText('Muster GmbH, approved on 1 December')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Apply on arbeitsagentur.de' })).toHaveAttribute('href', 'https://www.arbeitsagentur.de/jobsuche/jobdetail/1')
+  if (isMobile) await page.getByRole('button', { name: 'Text' }).tap()
   await expect(field(page, 'Paragraph 3')).not.toBeEditable()
   await expect(undo(page)).toHaveCount(0)
   await expect(page.getByText('Next: Job 2')).toBeVisible()
@@ -565,4 +585,97 @@ test('a failed letter has its reason and "Try again"', async ({ page }) => {
   await expect(approve(page)).toBeDisabled()
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByText('The model is writing it.')).toBeVisible()
+})
+
+test.describe('on a phone', () => {
+  test.beforeEach(({ isMobile }) => { test.skip(!isMobile, 'on a desktop, all three stand next to each other') })
+  const tab = (page: Page, name: string) => page.getByRole('group', { name: 'View' }).getByRole('button', { name })
+  const shown = (page: Page) => page.getByRole('region', { name: 'Finished page' })
+
+  test('the text, the finished page and the ad are three tabs, and "Approve" is always in sight', async ({ page }) => {
+    await answerJobs(page, [job('1')])
+    const server = await answerLetters(page, [review({ paragraphs: long(PARAGRAPHS[1]!) })])
+    const pictures = () => server.asked.filter(path => path.endsWith('/pages/1')).length
+    await page.goto('/letters/1')
+    await expect(tab(page, 'Text')).toHaveAttribute('aria-pressed', 'true')
+    await expect(approve(page)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('navigation')).toHaveCount(0) // it would cover the button
+    await expect(shown(page)).toBeHidden()
+    expect(pictures(), 'nobody sees the page yet').toBe(0)
+
+    await tab(page, 'Finished page').tap()
+    await expect(picture(page)).toBeVisible()
+    await expect(text(page)).toBeHidden()
+    await tab(page, 'Job ad').tap()
+    await expect(page.getByText('Wir arbeiten mit Vue 3.')).toBeVisible()
+    await expect(approve(page)).toBeInViewport({ ratio: 1 })
+    await tab(page, 'Finished page').tap()
+    await expect(picture(page)).toBeVisible()
+    expect(pictures(), 'it is still the same letter').toBe(1)
+
+    await tab(page, 'Text').tap()
+    await field(page, 'Paragraph 1').fill('Neu')
+    await field(page, 'Paragraph 1').blur()
+    await expect(undo(page)).toBeVisible()
+    expect(pictures()).toBe(1)
+    await tab(page, 'Finished page').tap()
+    await expect.poll(pictures).toBe(2)
+    await page.locator('main').getByRole('link', { name: 'Home' }).tap()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+  })
+
+  test('an approval that stops shows the problem, whichever tab is open', async ({ page }) => {
+    await answerLetters(page, [review()])
+    await page.goto('/letters/1')
+    await field(page, 'Paragraph 3').fill('Seit 2014 arbeite ich dort.')
+    let goOn = () => {}
+    const clicked = new Promise<void>((resolve) => { goOn = resolve }) // the check answers after the click
+    await page.route('**/api/letters/1/decision', async (route) => { await clicked; await route.fallback() })
+    await tab(page, 'Finished page').tap()
+    await approve(page).tap()
+    goOn()
+    await expect(text(page).getByText('"2014" is in none of your facts. Please check it')).toBeInViewport({ ratio: 1 })
+  })
+
+  test('after the approval, you see the signed page from its top', async ({ page }) => {
+    await answerLetters(page, [review({ paragraphs: long(PARAGRAPHS[1]!) })])
+    await page.goto('/letters/1')
+    await field(page, 'Paragraph 26').scrollIntoViewIfNeeded()
+    await approve(page).tap()
+    await expect(tab(page, 'Approved')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
+    await expect(openPdf(page)).toBeInViewport({ ratio: 1 })
+  })
+
+  test('a problem of the whole letter has its reason next to the text too', async ({ page }) => {
+    await answerLetters(page, [review({ problems: ['the letter needs 2 pages'] })])
+    await page.goto('/letters/1')
+    await expect(text(page).getByText('the letter needs 2 pages')).toBeVisible()
+  })
+
+  test('the Tab key never stops behind the bar with "Approve"', async ({ page }) => {
+    await answerLetters(page, [review({ paragraphs: long(PARAGRAPHS[1]!) })])
+    await page.goto('/letters/1')
+    const bar = (await approve(page).boundingBox())!.y
+    await field(page, 'Company and address').focus()
+    for (let step = 0; step < 28; step++) {
+      await page.keyboard.press('Tab')
+      const bottom = await page.evaluate(() => document.activeElement!.getBoundingClientRect().bottom)
+      expect(bottom).toBeLessThanOrEqual(bar)
+    }
+  })
+
+  test('nothing is wider than a small phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await answerLetters(page, [review(), letter('2', { kind: 'review' }), letter('3', { kind: 'review' })])
+    await page.goto('/letters/1')
+    await field(page, 'Paragraph 3').fill('Eins')
+    await field(page, 'Paragraph 3').blur()
+    await expect(undo(page)).toBeVisible()
+    for (const name of ['Text', 'Finished page', 'Job ad']) {
+      await tab(page, name).tap()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    }
+    await expect(page.getByRole('link', { name: '2 more need you' })).toBeInViewport({ ratio: 1 })
+  })
 })

@@ -2,22 +2,25 @@
 /**
  * A page of the finished letter as a picture. A click makes it bigger. With another `version`
  * it loads again, and the old picture stays until then, or the page would flash each time.
+ * Only while it is `shown`, because the API draws each picture anew.
  */
-const { runId, number, version } = defineProps<{ runId: string, number: number, version: string }>()
+const { runId, number, version, shown } = defineProps<{ runId: string, number: number, version: string, shown: boolean }>()
 const { loadPage } = useLetters()
 const url = ref('')
 const problem = ref('')
 let newest = 0
+let loaded = '' // the version of the picture
 
 async function load() {
   const mine = ++newest
+  loaded = version
   const picture = await loadPage(runId, number)
   if (mine !== newest) return URL.revokeObjectURL(picture.url) // the letter has changed again meanwhile
   URL.revokeObjectURL(url.value)
   url.value = picture.url
   problem.value = picture.problem
 }
-watch(() => version, load, { immediate: true })
+watch(() => [version, shown], () => { if (shown && version !== loaded) load() }, { immediate: true })
 onBeforeUnmount(() => { newest++; URL.revokeObjectURL(url.value) })
 </script>
 

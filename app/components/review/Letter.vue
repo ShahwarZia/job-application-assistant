@@ -14,14 +14,10 @@ const all = computed(() => fields.map((field, index) => ({ field, index })))
 const heading = computed(() => all.value.flatMap(({ field, index }) => field.kind === 'text' ? [] : [{ field, index, label: LABELS[field.kind] }]))
 const paragraphs = computed(() => all.value.filter(({ field }) => field.kind === 'text').map((one, index) => ({ ...one, label: `Paragraph ${index + 1}` })))
 
-// The paragraph that you look at. Below each other, only the cursor counts: there the facts
-// push the text down, and it would jump under the mouse.
-const isDesk = useIsDesk()
+// The paragraph that you look at, with the mouse or with the cursor.
 const hovered = ref<number>()
 const focused = ref<number>()
-const afterPress = useAfterPress()
-const look = (index?: number) => afterPress(() => { focused.value = index })
-const open = computed(() => (isDesk.value ? hovered.value : undefined) ?? focused.value)
+const open = computed(() => hovered.value ?? focused.value)
 </script>
 
 <template>
@@ -40,7 +36,7 @@ const open = computed(() => (isDesk.value ? hovered.value : undefined) ?? focuse
     </div>
     <div
       v-for="{ field, index, label } in paragraphs" :key="index" class="max-w-240 desk:grid desk:grid-cols-[minmax(0,1.8fr)_minmax(13rem,1fr)]"
-      @mouseenter="hovered = index" @mouseleave="hovered = undefined" @focusin="look(index)" @focusout="look(undefined)"
+      @mouseenter="hovered = index" @mouseleave="hovered = undefined" @focusin="focused = index" @focusout="focused = undefined"
     >
       <ReviewSheet :field="field" :label="label" :locked="locked" @type="$emit('type', index, $event)" @enter="$emit('enter', index)" @leave="$emit('leave')" />
       <div class="bg-paper px-6.5 pt-0.5 not-empty:pb-3.5 desk:bg-transparent desk:px-3.5 desk:pt-2 desk:pb-1.75">

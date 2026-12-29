@@ -2,10 +2,9 @@
 import type { Letter } from '~/types'
 
 /** Next to the text: the finished page, or the ad that the letter answers. */
-const { letter, locked, busy } = defineProps<{ letter: Letter, locked: boolean, busy: boolean }>()
+const { letter } = defineProps<{ letter: Letter, views: { key: 'page' | 'ad', label: string }[], shown: boolean, locked: boolean, busy: boolean }>()
 const open = defineModel<'page' | 'ad'>({ required: true })
 const isApproved = computed(() => letter.state.kind === 'exported')
-const views = computed(() => [{ key: 'page', label: isApproved.value ? 'Approved' : 'Finished page' }, { key: 'ad', label: 'Job ad' }] as const)
 // After the approval, the picture comes from the PDF and has your signature, although the
 // letter, and so its etag, is the same.
 const version = computed(() => `${letter.etag} ${isApproved.value}`)
@@ -13,7 +12,8 @@ const version = computed(() => `${letter.etag} ${isApproved.value}`)
 
 <template>
   <section :aria-label="open === 'page' ? 'Finished page' : 'Job ad'">
-    <div class="flex gap-6 pb-4.5 font-display text-[36px]/none font-extrabold">
+    <!-- On a phone, the tabs of the page do this. -->
+    <div class="flex gap-6 pb-4.5 max-desk:hidden font-display text-[36px]/none font-extrabold">
       <button
         v-for="view in views" :key="view.key" type="button" :aria-pressed="open === view.key"
         class="relative cursor-pointer pb-2 whitespace-nowrap hover:text-primary" :class="open !== view.key && 'text-closed'" @click="open = view.key"
@@ -27,7 +27,7 @@ const version = computed(() => `${letter.etag} ${isApproved.value}`)
       <p v-for="problem in letter.problems" :key="problem" data-problem class="mb-3 font-bold first-letter:uppercase">{{ problem }}</p>
       <div class="flex flex-col gap-4" :class="busy && 'opacity-55'">
         <div v-for="number in letter.pages" :key="number" class="relative">
-          <ReviewPage :run-id="letter.run_id" :number="number" :version="version" />
+          <ReviewPage :run-id="letter.run_id" :number="number" :version="version" :shown="shown && open === 'page'" />
           <PencilTick v-if="isApproved && number === 1" class="pointer-events-none absolute top-[13%] right-[9.5%] w-[15%]" />
         </div>
       </div>

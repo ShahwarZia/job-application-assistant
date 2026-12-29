@@ -1,5 +1,9 @@
 <script setup lang="ts">
-/** The review: your letter with its facts on the left, the finished page and the ad on the right. */
+/**
+ * The review: your letter with its facts on the left, the finished page and the ad on the right.
+ * On a phone these are three tabs, and "Approve" stands where the menu is on the other pages.
+ */
+definePageMeta({ hasNoBar: true })
 const runId = useRoute().params.id as string
 const { setup } = useSetup()
 const { letter, state, fields, isGone, failed, load, saving, deciding, lastStep, type, enter, leave, undo, sendBack, approve, putBack, remove } = useReview(runId)
@@ -10,7 +14,11 @@ const busy = computed(() => Boolean(state.value && isBusy(state.value)))
 const locked = computed(() => Boolean(state.value && isLocked(state.value)))
 const others = computed(() => columns.value.you.filter(other => other.run_id !== runId))
 
-const view = ref<'page' | 'ad'>('page')
+const isDesk = useIsDesk()
+const tab = ref<'text' | 'page' | 'ad'>('text')
+/** On a desktop the text is always there, so only the other two take turns. */
+const view = computed({ get: () => tab.value === 'ad' ? 'ad' : 'page', set: (now) => { tab.value = now } })
+const views = computed(() => [{ key: 'page' as const, label: state.value?.kind === 'exported' ? 'Approved' : 'Finished page' }, { key: 'ad' as const, label: 'Job ad' }])
 const page = useTemplateRef('page')
 const approving = ref(false)
 async function approveIt() {
@@ -20,9 +28,14 @@ async function approveIt() {
   await nextTick()
   // The button was locked and has lost the focus. So the next Enter goes on where you were.
   if (document.activeElement === document.body) page.value?.querySelector<HTMLElement>('[data-approve] :is(a, button)')?.focus({ preventScroll: true })
+  if (state.value?.kind === 'exported') {
+    tab.value = 'page' // with your signature
+    window.scrollTo(0, 0)
+  }
   if (unseen === undefined) return
   // The problems about the whole letter stand above the finished page.
-  if (problemsOf(letter.value!)[unseen]?.paragraph === undefined) view.value = 'page'
+  if (problemsOf(letter.value!)[unseen]?.paragraph === undefined) tab.value = 'page'
+  else if (!isDesk.value) tab.value = 'text'
   await nextTick()
   page.value?.querySelectorAll('[data-problem]')[unseen]?.scrollIntoView({ block: 'center' })
 }
@@ -57,13 +70,19 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
       <p class="mt-1.5 text-soft">{{ letter.job?.employer }}<template v-if="state.kind === 'review'">, {{ countProblems(letter) }}</template><template v-else-if="state.kind === 'exported'">, approved on {{ dayOf(letter.changed_at) }}</template></p>
       <p v-if="state.kind === 'exported' && letter.job" class="text-soft"><AdLink :link="letter.job.link">Apply on arbeitsagentur.de</AdLink></p>
     </header>
-    <div class="px-4 pb-4 desk:col-start-1 desk:overflow-y-auto desk:pr-0 desk:pl-5.5">
+    <ReviewTabs v-model="tab" :tabs="[{ key: 'text', label: 'Text' }, ...views]" class="desk:hidden" />
+    <div class="flex-1 px-4 pb-4 desk:col-start-1 desk:overflow-y-auto desk:pr-0 desk:pl-5.5" :class="tab !== 'text' && 'max-desk:hidden'">
       <ReviewLetter
         :letter="letter" :fields="fields" :locked="locked || deciding || !letter.paragraphs.length" :asks="!locked" :class="busy && 'opacity-55'"
         @type="type" @enter="enter" @leave="leave" @put-back="putBack"
       />
       <ReviewDelete @remove="removeIt" />
     </div>
+    <ReviewRightSide
+      v-model="view" :views="views" :shown="isDesk || tab !== 'text'" :letter="letter" :locked="locked" :busy="busy"
+      class="flex-1 px-4 py-5 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:overflow-y-auto desk:bg-approved desk:px-6.5 desk:pt-8.5"
+      :class="[tab === 'text' && 'max-desk:hidden', tab === 'ad' ? 'bg-found' : 'bg-approved']"
+    />
     <div class="bg-writing px-4 py-3.5 desk:col-start-1 desk:px-5.5 desk:py-4.25">
       <BoardClock v-if="busy" :state="state" />
       <ReviewSendBack v-else-if="state.kind === 'review'" :send="sendBack" />
@@ -79,9 +98,7 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
         <template v-else><p>No other letter needs you.</p><UButton color="neutral" variant="outline" to="/">Home</UButton></template>
       </div>
     </div>
-    <ReviewRightSide v-model="view" :letter="letter" :locked="locked" :busy="busy" class="flex-1 bg-approved px-4 pt-6 pb-5 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:overflow-y-auto desk:px-6.5 desk:pt-8.5" />
-    <!-- On a phone, the bar covers the bottom. -->
-    <div data-approve class="flex items-start gap-2.5 bg-approved px-4 pt-3 pb-24 desk:col-start-2 desk:row-start-3 desk:px-6.5 desk:py-4.25">
+    <div data-approve class="sticky bottom-0 z-10 flex items-start gap-2.5 bg-approved px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] desk:static desk:col-start-2 desk:row-start-3 desk:px-6.5 desk:py-4.25">
       <template v-if="state.kind === 'exported'">
         <UButton class="flex-1" :to="`/api/letters/${runId}/file`" target="_blank" external>Open PDF</UButton>
         <UButton color="neutral" variant="outline" :to="`/api/letters/${runId}/file`" download external>Download</UButton>
@@ -91,5 +108,6 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
   </div>
   <PageBody v-else-if="failed">
     <p>The letter could not be loaded. <button type="button" class="cursor-pointer font-bold text-primary underline" @click="load">Try again</button></p>
+    <UButton to="/" color="neutral" variant="outline" class="mt-8">Home</UButton>
   </PageBody>
 </template>

@@ -8,6 +8,8 @@ defineEmits<{ putBack: [sentence: string] }>()
 
 <template>
   <div class="grid content-start gap-3.5">
+    <!-- On a desktop they stand above the finished page, and on a phone that is another tab. -->
+    <ReviewNote v-for="problem in letter.problems" :key="problem" mark="wave" class="desk:hidden"><p class="font-bold first-letter:uppercase">{{ problem }}</p></ReviewNote>
     <ReviewNote v-if="asks && letter.has_address_from_ad" mark="question">Is the company there too? The ad only gives the place of work.</ReviewNote>
     <ReviewNote v-if="asks && letter.left_out.length">
       <p class="font-bold">Not in the letter any more:</p>
