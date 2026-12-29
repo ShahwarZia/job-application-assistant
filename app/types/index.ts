@@ -14,3 +14,4 @@ export type Fact = Schema['NamedFact']
 export type Decision = Partial<Schema['SeenDecision']> & Pick<Schema['SeenDecision'], 'action'>
 export type LetterSummary = Schema['LetterSummary']
 export type LetterState = LetterSummary['state']
+export type Contact = Schema['Contact']

@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Letter } from '../app/types'
 import { cards, column, head } from './board'
+import { ERIKA } from './setup'
 
 // These tests change the demo. So they run one after the other, and each one starts anew.
 test.beforeEach(async ({ request }) => {
   const setup = await (await request.get('/api/setup')).json()
   expect(setup.demo, 'only the demo may lose its letters').toBe(true)
   for (const { run_id } of await (await request.get('/api/letters')).json()) await request.delete(`/api/letters/${run_id}`)
+  await request.put('/api/contact', { data: ERIKA })
   await request.post('/api/jobs/search', { data: {} }) // the words of the profile
   for (const { ref } of (await (await request.get('/api/jobs')).json()).jobs) await request.post('/api/jobs/hidden', { data: { ref, hidden: false } })
 })
@@ -22,6 +24,18 @@ async function writeLetter(request: APIRequestContext, ref = '10000-0000000001-S
   await expect.poll(async () => (await read()).state.kind, { timeout: 40_000 }).toBe('review')
   return read()
 }
+
+test('my new address is saved, also after a reload', async ({ page }) => {
+  await page.goto('/data/contact')
+  const street = page.getByLabel('Street and number')
+  await expect(street).toHaveValue('Musterweg 12')
+  await street.fill('Beispielstraße 5')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'My data', level: 1 })).toBeVisible()
+  await page.goto('/data/contact')
+  await expect(street).toHaveValue('Beispielstraße 5')
+  await expect(page.getByLabel('First and last name')).toHaveValue('Erika Mustermann')
+})
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
   await page.goto('/')

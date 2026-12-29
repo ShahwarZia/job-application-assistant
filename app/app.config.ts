@@ -1,6 +1,7 @@
 export default defineAppConfig({
   ui: {
-    colors: { primary: 'pencil', neutral: 'neutral' },
+    // No red: the design has none. The green pencil marks what needs you, also a wrong field.
+    colors: { primary: 'pencil', neutral: 'neutral', error: 'pencil' },
     button: {
       slots: { base: 'justify-center rounded-lg font-bold cursor-pointer' },
       variants: { size: { xl: { base: 'min-h-13.5 px-6 text-lg' }, lg: { base: 'min-h-11.5 px-4 text-base' } } },
@@ -11,7 +12,7 @@ export default defineAppConfig({
       defaultVariants: { size: 'xl' },
     },
     // The fields of a form are white and as high as a button. The outline shows where you are.
-    formField: { slots: { label: 'font-normal text-ink', container: 'mt-1.5' }, defaultVariants: { size: 'xl' } },
+    formField: { slots: { label: 'font-normal text-ink', container: 'mt-1.5', error: 'font-bold text-ink' }, defaultVariants: { size: 'xl' } },
     input: {
       slots: { base: 'min-h-13.5 rounded-lg focus-visible:outline-2 focus-visible:outline-primary' },
       variants: { variant: { none: 'bg-paper' }, size: { xl: { base: 'px-4.5 text-base' } } },

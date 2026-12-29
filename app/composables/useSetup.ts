@@ -31,6 +31,12 @@ export function useSetup() {
     clearTimeout(timer)
   }
 
+  /** After a page has saved something. Without an answer, the old one stays. */
+  async function askAgain() {
+    const { data } = await api.GET('/setup')
+    if (data) setup.value = data
+  }
+
   asking ??= ask()
-  return { setup, slow, incomplete }
+  return { setup, slow, incomplete, askAgain }
 }
