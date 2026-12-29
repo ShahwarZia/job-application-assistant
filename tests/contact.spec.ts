@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { answerSetup, ERIKA } from './setup'
 
-test('a new user types name and address, and then the CV is the open step', async ({ page }) => {
+test('a new user types name and address, and goes on with the CV', async ({ page }) => {
   const setup = await answerSetup(page, { contact: 'missing', profile: 'missing', me: 'missing' })
   const saved: unknown[] = []
   await page.route('**/api/contact', (route) => {
@@ -25,8 +25,9 @@ test('a new user types name and address, and then the CV is the open step', asyn
   await form.getByLabel('Email').fill(ERIKA.email)
   await form.getByLabel('Phone').fill(ERIKA.phone)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Contact (done)' })).toBeVisible() // without a reload
-  await expect(page.locator('[aria-current=step]')).toContainText('Your CV')
+  await expect(page.getByRole('heading', { name: 'Your CV', level: 1 })).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Contact (done)' })).toBeVisible()
   expect(saved).toEqual([ERIKA])
 })
 

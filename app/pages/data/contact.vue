@@ -29,7 +29,7 @@ watch(() => setup.value?.contact, async (state, before) => {
   loaded.value = true
 }, { immediate: true })
 
-const next = computed(() => incomplete.value ? '/' : '/data') // Home shows the next step of the first start
+const back = computed(() => incomplete.value ? '/' : '/data') // Home shows the steps of the first start
 
 async function save() {
   if (saving.value) return
@@ -40,7 +40,7 @@ async function save() {
   problem.value = error ? problemOf(error) : ''
   if (!error) await askAgain()
   saving.value = false
-  if (!error) await navigateTo(next.value)
+  if (!error) await navigateTo(setup.value?.profile === 'missing' ? '/data/cv' : back.value)
 }
 </script>
 
@@ -57,7 +57,7 @@ async function save() {
       <p v-if="problem" role="alert" class="font-bold">{{ problem }}</p>
       <div class="mt-2 flex gap-2.5">
         <UButton type="submit" :loading="saving">Save</UButton>
-        <UButton :to="next" color="neutral" variant="outline">Cancel</UButton>
+        <UButton :to="back" color="neutral" variant="outline">Cancel</UButton>
       </div>
     </form>
   </PageBody>

@@ -15,3 +15,5 @@ export type Decision = Partial<Schema['SeenDecision']> & Pick<Schema['SeenDecisi
 export type LetterSummary = Schema['LetterSummary']
 export type LetterState = LetterSummary['state']
 export type Contact = Schema['Contact']
+export type CvPiece = Schema['Piece']
+export type DraftProfile = Schema['DraftProfile']

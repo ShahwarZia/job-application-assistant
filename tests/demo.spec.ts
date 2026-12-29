@@ -37,6 +37,17 @@ test('my new address is saved, also after a reload', async ({ page }) => {
   await expect(page.getByLabel('First and last name')).toHaveValue('Erika Mustermann')
 })
 
+test('the app hides what it knows of my CV, and the AI answers to the rest', async ({ page }) => {
+  await page.goto('/data/cv')
+  const text = 'Erika Musterman 🎨\nMusterweg 12, 10115 Berlin\nerika.mustermann@example.com | 030 23125042\n\n2021 – 2026 Softwareentwicklerin, Vue 3 und TypeScript\n'
+  await page.locator('input[type=file]').setInputFiles({ name: 'cv.md', mimeType: 'text/markdown', buffer: Buffer.from(text) })
+  await expect(page.getByRole('button', { name: /^Hidden:/ })).toHaveText(['Erika', 'Musterman', 'Musterweg 12', '10115 Berlin', 'erika.mustermann@example.com', '030 23125042'])
+  const request = page.waitForRequest('**/api/profile/draft')
+  await page.getByRole('button', { name: 'Send this text to the AI' }).click()
+  expect((await request).postDataJSON().text.trim()).toBe('🎨\n ,  \n  |  \n\n2021 – 2026 Softwareentwicklerin, Vue 3 und TypeScript')
+  await expect(page.getByRole('heading', { name: 'What the AI has found' })).toBeVisible()
+})
+
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
   await page.goto('/')
   await expect(head(page, 'Found')).toHaveAttribute('aria-expanded', 'true')

@@ -39,14 +39,18 @@ test('without any file, the first step is open', async ({ page, isMobile }) => {
 })
 
 test('with me.toml, steps 1 and 3 are done and the CV is open', async ({ page }) => {
-  await answerSetup(page, { profile: 'broken' })
+  const setup = await answerSetup(page, { profile: 'broken' })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Contact (done)' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Interview (done)' })).toBeVisible()
   const open = page.locator('[aria-current=step]')
   await expect(open).toContainText('Your CV')
-  await expect(open).toContainText('the terminal says which file is broken.')
+  await expect(open).toContainText('Your saved profile is broken. The terminal says why.')
+  await expect(open.getByRole('link')).toHaveCount(0) // a new CV is compared with it first, so it is no way out
   await expect(page.getByText('AI model')).toHaveCount(0)
+  setup.profile = 'missing'
+  await page.reload()
+  await expect(open.getByRole('link', { name: 'Choose your CV' })).toHaveAttribute('href', '/data/cv')
 })
 
 test('my name and address alone are not enough for the interview', async ({ page }) => {

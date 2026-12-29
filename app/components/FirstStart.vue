@@ -50,7 +50,9 @@ const problem = computed(() => states.value[current.value - 1] === 'broken' ? 'b
             <span class="font-display text-[32.8cqw]/[0.8] font-extrabold">CV.pdf</span>
           </div>
         </template>
-        This page comes later. Until then, the terminal says which file is {{ problem }}.
+        <!-- A new CV is no way out: the API compares it with the saved profile first. -->
+        <template v-if="problem === 'broken'">Your saved profile is broken. The terminal says why.</template>
+        <UButton v-else to="/data/cv" block>Choose your CV</UButton>
       </SetupStep>
       <SetupStep
         :number="3" title="Interview" what="Answer a few questions"
