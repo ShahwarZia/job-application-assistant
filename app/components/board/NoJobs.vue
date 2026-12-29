@@ -15,7 +15,8 @@ const hidden = computed(() => hidesGaps.value ? toColumns(withGap.value, letters
     <template v-if="searching">The app searches for jobs. This takes a few seconds.</template>
     <template v-else-if="problem">{{ problem }}</template>
     <template v-else-if="loaded && hidden.length">No more jobs here. On the page Jobs, you hide {{ askText(hidden) }}.</template>
-    <template v-else-if="loaded">No more jobs here. The app searches again tomorrow.</template>
+    <template v-else-if="loaded">No more jobs here. With other words you find more.</template>
     <template v-if="problem && !searching" #action><UButton color="neutral" variant="outline" @click="openJobs">Try again</UButton></template>
+    <template v-else-if="loaded && !searching" #action><UButton color="neutral" variant="outline" :size="small ? 'lg' : 'xl'" to="/jobs">Change the search</UButton></template>
   </BoardHint>
 </template>

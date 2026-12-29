@@ -288,6 +288,12 @@ test('the new letter comes by itself, has my own sentence in it, and I can go ba
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
+  test('"and 2 more" on Home leads to all jobs', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('link', { name: 'and 2 more' }).tap()
+    await expect(rows(page)).toHaveCount(6)
+  })
+
   test('from an ad at the end of the list, I come back to the same place', async ({ page }) => {
     await page.goto('/jobs')
     await rows(page).last().scrollIntoViewIfNeeded()
