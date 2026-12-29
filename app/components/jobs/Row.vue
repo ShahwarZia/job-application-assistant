@@ -9,7 +9,7 @@ const step = computed(() => letter && stepOf(letter))
 <template>
   <!-- The open row has the shade of the right side, so you see that the two belong together. -->
   <li
-    class="relative border-t border-ink/20 px-5 py-3.5 last:border-b sm:grid sm:grid-cols-[minmax(0,1fr)_10.5rem] sm:gap-x-6 desk:px-5.5"
+    :data-job="job.ref" class="relative border-t border-ink/20 px-5 py-3.5 last:border-b sm:grid sm:grid-cols-[minmax(0,1fr)_10.5rem] sm:gap-x-6 desk:px-5.5"
     :class="open && 'bg-writing'"
   >
     <div class="min-w-0">

@@ -43,27 +43,56 @@ const open = computed(() => {
   return find(last.value) ?? find(next.value) ?? jobs.value.find(job => !letterOf(job)) ?? jobs.value[0]
 })
 // By its number, because each answer of the API brings a new object for the same job.
-watch(() => open.value?.ref, (ref) => {
-  if (ref) last.value = ref
-  if (!isDesk.value) window.scrollTo(0, 0) // the ad takes the place of the list
+watch(() => open.value?.ref, (now, before) => {
+  const follower = next.value
+  if (now) last.value = now
+  if (!isDesk.value && !now !== !before) switchSides(now, follower)
 })
 
-/** "Not for me" or the way back: the job leaves this list, and the next one opens. */
-const adSide = useTemplateRef('adSide')
+/**
+ * On a phone, the ad takes the place of the list. While the list is hidden, the browser forgets
+ * how far you have scrolled, so the page remembers it. Also after a look at another page.
+ */
+const page = useTemplateRef('page')
+const place = useState('jobs-place', () => 0)
+async function switchSides(now: string | undefined, follower: string) {
+  if (now) place.value = window.scrollY
+  await nextTick()
+  window.scrollTo(0, now ? 0 : place.value)
+  // What had the focus is hidden now. So the keyboard goes on in the ad, or at its row in the list.
+  const rowOf = (ref: string) => [...page.value?.querySelectorAll<HTMLElement>('[data-job]') ?? []].find(({ dataset }) => dataset.job === ref)
+  const target = now ? page.value?.querySelector<HTMLElement>('article') : (rowOf(last.value) ?? rowOf(follower))?.querySelector('a')
+  target?.focus({ preventScroll: true })
+}
+
+/** Back in the history if you have come from the list. Otherwise the Back button would open the ad again. */
+async function toList() {
+  const back = router.options.history.state.back
+  const before = typeof back === 'string' ? router.resolve(back) : undefined
+  if (before?.path === route.path && !before.query.job) router.back()
+  else await router.replace({ query: {} })
+}
+
+/** The answer of the API can take a moment, and you can be on another page by then. */
+const isHere = () => router.currentRoute.value.path === '/jobs'
+
+/** "Not for me" or the way back: the job leaves this list, and the next one opens. A phone shows the list again. */
 async function leave(job: FoundJob, change: (job: FoundJob) => Promise<boolean>) {
   const at = jobs.value.findIndex(({ ref }) => ref === job.ref)
   // Before the change, or for a moment the best job would open and ask the job board for its ad.
   next.value = (jobs.value[at + 1] ?? jobs.value[at - 1] ?? job).ref
-  if (await change(job) && isDesk.value) {
+  const hasWorked = await change(job)
+  if (hasWorked && isHere() && isDesk.value) {
     await router.replace({ query: { job: next.value } })
     // The button that you have pressed is gone. So the keyboard goes on in the new card.
-    if (document.activeElement === document.body) adSide.value?.querySelector('article')?.focus({ preventScroll: true })
+    if (document.activeElement === document.body) page.value?.querySelector('article')?.focus({ preventScroll: true })
   }
+  else if (hasWorked && isHere()) await toList()
   next.value = ''
 }
-/** After "Undo", the job is open again. But you can be on another page by then. */
+/** After "Undo", a desktop opens the job again. On a phone it is only back in the list. */
 function showAgain(job: FoundJob) {
-  if (isDesk.value && router.currentRoute.value.path === '/jobs') router.replace({ query: { job: job.ref } })
+  if (isDesk.value && isHere()) router.replace({ query: { job: job.ref } })
 }
 
 /** Why the list is empty. If a search has failed, the line above says it. */
@@ -78,7 +107,7 @@ const more = computed(() => tab.value.key === 'all' ? list.value?.counts?.more_o
 
 <template>
   <StartingPage v-if="!setup" />
-  <div v-else class="flex flex-1 flex-col bg-found max-desk:mt-3.5 desk:grid desk:h-dvh desk:flex-none desk:grid-cols-[minmax(0,1fr)_clamp(27.5rem,43%,44rem)]">
+  <div v-else ref="page" class="flex flex-1 flex-col bg-found max-desk:mt-3.5 desk:grid desk:h-dvh desk:flex-none desk:grid-cols-[minmax(0,1fr)_clamp(27.5rem,43%,44rem)]">
     <!-- On a desktop the page fills the window, and the two sides scroll on their own. -->
     <section v-show="isDesk || !open" aria-label="All jobs" class="flex-1 pb-24 desk:overflow-y-auto desk:pb-6">
       <header class="px-5 pt-4.5 desk:px-5.5 desk:pt-11">
@@ -108,8 +137,8 @@ const more = computed(() => tab.value.key === 'all' ? list.value?.counts?.more_o
       <BoardHint v-else-if="nothing" class="px-5 desk:px-5.5">{{ nothing }}</BoardHint>
     </section>
     <!-- key: another ad starts at its top, and with its first ten skills. -->
-    <section v-if="open" :key="open.ref" ref="adSide" aria-label="Job ad" class="flex flex-1 flex-col bg-writing px-4 pt-3 pb-19.5 desk:overflow-y-auto desk:px-5.5 desk:pt-11 desk:pb-0">
-      <NuxtLink to="/jobs" class="mb-1.5 flex min-h-11 items-center gap-1.5 self-start text-soft hover:text-primary desk:hidden"><PencilChevron back />All jobs</NuxtLink>
+    <section v-if="open" :key="open.ref" aria-label="Job ad" class="flex flex-1 flex-col bg-writing px-4 pt-3 pb-19.5 desk:overflow-y-auto desk:px-5.5 desk:pt-11 desk:pb-0">
+      <button type="button" class="mb-1.5 flex min-h-11 cursor-pointer items-center gap-1.5 self-start text-soft hover:text-primary desk:hidden" @click="toList"><PencilChevron back />All jobs</button>
       <JobsCard :job="open" :letter="letterOf(open)" :drop="() => leave(open!, job => drop(job, () => showAgain(job)))" :bring-back="() => leave(open!, bringBack)" />
     </section>
   </div>

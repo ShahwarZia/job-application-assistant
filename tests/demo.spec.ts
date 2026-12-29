@@ -288,6 +288,19 @@ test('the new letter comes by itself, has my own sentence in it, and I can go ba
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
+  test('from an ad at the end of the list, I come back to the same place', async ({ page }) => {
+    await page.goto('/jobs')
+    await rows(page).last().scrollIntoViewIfNeeded()
+    const scrolled = () => page.evaluate(() => Math.round(window.scrollY))
+    const place = await scrolled()
+    expect(place).toBeGreaterThan(0)
+    await rows(page).last().tap()
+    await expect(page.getByRole('article', { name: 'Senior Frontend Entwickler' })).toBeVisible()
+    await page.getByRole('button', { name: 'All jobs' }).tap()
+    await expect(rows(page)).toHaveCount(6)
+    await expect.poll(scrolled).toBe(place)
+  })
+
   test('a letter gets from "Found" to "Needs you"', async ({ page }) => {
     test.setTimeout(60_000)
     await page.goto('/')

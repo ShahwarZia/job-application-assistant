@@ -297,3 +297,82 @@ test('a wave stands under the sentence that asks for better English, also over t
   await expect(ad(page, 'Job 1').locator('.pencil-wave')).toHaveText(['Sie sprechen verhandlungssicheres', 'Englisch in Wort und Schrift.'])
   await expect(ad(page, 'Job 1').locator('.pencil-line')).toHaveText('Vue 3')
 })
+
+test.describe('on a phone', () => {
+  const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
+  /** Opens an ad from the end of the list. Answers with how far the list was scrolled. */
+  async function openLate(page: Page, name: string) {
+    await row(page, name).scrollIntoViewIfNeeded()
+    const place = await scrolled(page)
+    expect(place).toBeGreaterThan(500)
+    await row(page, name).click()
+    await expect(ad(page, name)).toBeFocused()
+    await expect.poll(() => scrolled(page)).toBe(0)
+    return place
+  }
+
+  test.beforeEach(async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a desktop shows the list and the ad side by side')
+    await answerJobs(page, jobs(30))
+    await answerLetters(page, [letter('1', { kind: 'exported' })])
+    await page.goto('/jobs')
+  })
+
+  test('"All jobs" and the Back button lead to the same place in the list', async ({ page }) => {
+    const place = await openLate(page, 'Job 25')
+    await page.getByRole('button', { name: 'All jobs' }).click()
+    await expect(row(page, 'Job 25').getByRole('link')).toBeFocused()
+    await expect.poll(() => scrolled(page)).toBe(place)
+    await expect(page).toHaveURL('/jobs')
+    const second = await openLate(page, 'Job 20')
+    await page.goBack()
+    await expect.poll(() => scrolled(page)).toBe(second)
+    // The history has no ad left, so the next step back leaves the page Jobs.
+    await page.goBack()
+    await expect(page).not.toHaveURL(/jobs/)
+  })
+
+  test('the place is still known after a look at another page', async ({ page }) => {
+    const place = await openLate(page, 'Job 25')
+    await page.getByRole('link', { name: 'Letters' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Letters' })).toBeVisible()
+    await page.goBack()
+    await expect(ad(page, 'Job 25')).toBeVisible()
+    await page.getByRole('button', { name: 'All jobs' }).click()
+    await expect.poll(() => scrolled(page)).toBe(place)
+  })
+
+  test('after "Not for me" I am back at the list, and "Undo" opens no ad', async ({ page }) => {
+    const place = await openLate(page, 'Job 25')
+    await ad(page, 'Job 25').getByRole('button', { name: 'Not for me' }).click()
+    await expect(tab(page, '29 jobs')).toBeVisible()
+    await expect(row(page, 'Job 26').getByRole('link')).toBeFocused()
+    await expect.poll(() => scrolled(page)).toBe(place)
+    await expect(page).toHaveURL('/jobs')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(row(page, 'Job 25')).toBeVisible()
+    await expect(page.getByRole('article')).toHaveCount(0)
+  })
+
+  test('an ad that I have opened with its address leads to the list too', async ({ page }) => {
+    await page.goto('/jobs?job=3')
+    await page.getByRole('button', { name: 'All jobs' }).click()
+    await expect(rows(page)).toHaveCount(30)
+    await expect(page).toHaveURL('/jobs')
+  })
+
+  test('nothing is wider than the window, and the bar covers neither the list nor the ad', async ({ page }) => {
+    for (const width of [320, 390, 688, 1024]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const path of ['/jobs', '/jobs?job=3']) {
+        await page.goto(path)
+        const end = path === '/jobs' ? rows(page).last() : page.getByText('Wir arbeiten mit Vue 3.')
+        await expect(end).toBeVisible()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        const box = (await end.boundingBox())!
+        expect(box.y + box.height).toBeLessThanOrEqual((await page.getByRole('navigation', { name: 'Main' }).boundingBox())!.y)
+      }
+    }
+  })
+})
