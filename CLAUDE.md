@@ -2,7 +2,7 @@
 
 The web page for the API of `cover-letter-agent`: a Nuxt app that shows jobs for my profile and the cover letters for my review. The API is in Python and in its own repo. `uvx` loads it from GitHub, so nobody needs a clone.
 
-Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. Jobs, Letters, My data and the review of a letter have only their heading.
+Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. I review, change, send back and approve a letter on its own page, and Letters lists all of them. Jobs and My data have only their heading.
 
 ## Commands
 
@@ -57,10 +57,23 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - The cards are a ring (`utils/ring.ts`): their order never changes, only the one in front. The top strip is the card before it. `useFrontCard()` remembers the front card, so the narrow column and the wide one always show the same.
 - If a button doesn't work, a message at the top right gives the reason from the API (`problemOf()`), and the card stays where it was.
 
+## The review of a letter
+
+- `useReview(runId)` has all rules of the page: the fields, the check, "Undo" and my decision. `utils/review.ts` has the parts of it that need no page, with unit tests.
+- **A text field with marks:** a `<textarea>` can't mark single words. So `review/TextField.vue` has the same text behind it, invisible, in the same font and width. This copy carries the wave and gives the field its height. If you change the font or the space of one, change both.
+- **When a change is saved:** 1.5 seconds after the last key, when the cursor leaves the field, before each decision, and when I leave the page. The API checks it and answers with the marks. An empty line makes two paragraphs, and an empty field deletes its paragraph.
+- Only what is different is sent, one change after the other (`inTurn()`). An answer changes the marks and the facts, but never a text that I have changed meanwhile.
+- **Two windows:** each change names the letter that I have seen (`etag`). `letter` in `useReview()` is that one, and not simply the newest from `useLetters()`. If another window was faster, the API answers 409: the page shows the other text, and mine goes into a message that stays.
+- If a save fails, my text stays in its field, and no decision goes out. If I have left the page already, my text is in a message too.
+- **"Undo"** goes back one step at a time. A send back is a step too, because the new letter can be worse. The steps count only for the letter after my last change. Otherwise "Undo" would delete what another window has done.
+- **An approval stops once** if its own save finds a problem that the page hasn't shown me for at least half a second. It compares the problems and not how many there are. The check never blocks an approval for good.
+- The API doesn't say which paragraphs are the invitation and the greeting. They are the last two, so "Put it back" adds a sentence above them.
+- Below `desk` there are three tabs, and "Approve" stands where the menu is on other pages. A page without the menu sets `hasNoBar` in `definePageMeta()`.
+
 ## Browser tests
 
 - `tests/demo.spec.ts` is the only file that changes the demo. It runs once and not for each project, and it deletes all letters of the demo first.
-- All other tests of the board give their own answers with `page.route()`, from `tests/answers.ts`. So they don't depend on what lies in the demo. The object that `answerLetters()` or `answerJobs()` returns can be changed during a test, as the API would do it.
+- All other tests of the board, the review and the list give their own answers with `page.route()`, from `tests/answers.ts`. So they don't depend on what lies in the demo. The object that `answerLetters()` or `answerJobs()` returns can be changed during a test, as the API would do it.
 - `tests/board.ts` finds the columns and cards, on the desktop and on a phone.
 - If a test needs the time to pass, it moves the clock with `page.clock` and doesn't wait. Only the demo really needs its seconds for a letter.
 
@@ -85,3 +98,12 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - A small page needs `inert`, or the Tab key goes into a page that nobody can read.
 - When a card leaves the stack, it is still in the page for a moment. So look for the front card by its ID (`data-card`), not for the first `article`.
 - A disabled button loses the focus, also while it loads. `CardStack.vue` handles that, so the keyboard goes on in the next card.
+- Pressing the mouse on a button leaves the text field first. If the letter gets shorter then, the button moves away before the release, and the click hits nothing. So whatever moves the letter goes through `useAfterPress()`.
+- An iPhone gives a tapped button no focus. So nothing on a phone may open through the focus alone.
+- With less than 16 px, a phone zooms into the page as soon as I tap a text field.
+- The spell check of the browser takes the language of the device and underlines every German word. So the fields of a letter have `spellcheck="false"`.
+- After the approval, the picture of a page has the signature, although the letter and its `etag` are the same. So the state is a part of its `version` in `RightSide.vue`.
+- Without the old picture until the new one is there, the finished page flashes with each change. `review/Page.vue` keeps it and frees it afterwards (`URL.revokeObjectURL()`).
+- On a screen with 150 % scaling, thin green lines show between the white strips of the letter. The shadow of 1 px in `review/Sheet.vue` closes them.
+- A mark of the pencil needs a column of its own (`review/Note.vue`). On the edge of the text, it is in the wrong place in a smaller window.
+- `[data-problem]` marks the reasons, and they stand in the page in the order of `problemsOf()`. The approval that stops finds the new one by its place, so don't change only one of the two.
