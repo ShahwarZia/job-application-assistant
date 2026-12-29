@@ -62,6 +62,16 @@ export function countProblems(letter: Letter): string {
   return count ? `${many(count, 'problem')} found` : 'no problems found'
 }
 
+/** The letters whose job or company has all the words that you search for, in any order. */
+export function findLetters(letters: LetterSummary[], wanted: string): LetterSummary[] {
+  const words = wanted.toLowerCase().split(/\s+/).filter(Boolean)
+  return letters.filter((letter) => {
+    const { title, employer } = toCard(letter)
+    const text = `${title} ${letter.job?.title ?? ''} ${employer}`.toLowerCase()
+    return words.every(word => text.includes(word))
+  })
+}
+
 /** For example "27 December", and with the year if it isn't this one. */
 export function dayOf(time: string, now = new Date()): string {
   const day = new Date(time)
