@@ -8,7 +8,7 @@ const { loaded } = useBoard()
 <template>
   <!-- One element for all three, so that a screen reader hears when the text changes. -->
   <BoardHint :small="small" role="status">
-    <template v-if="searching">The app searches for jobs that fit your profile. This takes a few seconds.</template>
+    <template v-if="searching">The app searches for jobs. This takes a few seconds.</template>
     <template v-else-if="problem">{{ problem }}</template>
     <template v-else-if="loaded">No more jobs here. The app searches again tomorrow.</template>
     <template v-if="problem && !searching" #action><UButton color="neutral" variant="outline" @click="openJobs">Try again</UButton></template>

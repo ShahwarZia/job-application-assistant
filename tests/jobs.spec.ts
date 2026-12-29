@@ -8,6 +8,8 @@ const rows = (page: Page) => page.getByRole('list', { name: 'Jobs', exact: true 
 const row = (page: Page, name: string) => rows(page).filter({ has: page.getByRole('link', { name, exact: true }) })
 const ad = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 const tab = (page: Page, name: string) => page.getByRole('group', { name: 'Which jobs' }).getByRole('button', { name, exact: true })
+const form = (page: Page) => page.getByRole('form', { name: 'Search' })
+const words = (page: Page) => form(page).getByLabel('Words or job titles, up to 4')
 const jobs = (count: number) => Array.from({ length: count }, (_, index) => job(`${index + 1}`))
 const gap = [{ language: 'English', required_level: 'C2', optional: false, verdict: 'gap' }] as const
 
@@ -108,14 +110,14 @@ test('the new jobs have a tab of their own, but only if there are any', async ({
   await expect(page.getByRole('group', { name: 'Which jobs' }).getByRole('button')).toHaveCount(1)
 })
 
-test('without an answer of the job board, the page says so, and "Try again" searches again', async ({ page }) => {
+test('without an answer of the job board, the page says so, and "Search again" repeats it', async ({ page }) => {
   const server = await answerJobs(page, jobs(2), null)
   await answerLetters(page, [])
   server.isDown = true
   await page.goto('/jobs')
   await expect(page.getByText('The job board gave no usable answer.')).toBeVisible()
   server.isDown = false
-  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByRole('button', { name: 'Search again' }).click()
   await expect(rows(page)).toHaveCount(2)
 })
 
@@ -132,4 +134,100 @@ test('the list and the ad work with the keyboard', async ({ page, isMobile }) =>
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(ad(page, 'Job 2').getByRole('link', { name: 'Open on arbeitsagentur.de' })).toBeFocused()
+})
+
+const own = { search_terms: ['Vue', 'Python'], where: 'Kiel', radius_km: 50, is_own: true }
+
+test('the line names the search, and its fields open in the same place', async ({ page }) => {
+  await page.clock.setFixedTime('2026-12-27T07:24:00Z')
+  const server = await answerJobs(page, jobs(2), '2026-12-26T22:30:00Z')
+  server.search = own
+  await answerLetters(page, [])
+  await page.goto('/jobs')
+  await expect(page.getByText('Vue or Python within 50 km of Kiel')).toBeVisible()
+  await expect(page.getByText(/^Searched yesterday at \d\d:30\.$/)).toBeVisible()
+  await page.getByRole('button', { name: 'Change' }).click()
+  await expect(form(page).getByLabel('Place')).toHaveValue('Kiel')
+  await expect(form(page)).toContainText('within 50 km')
+  await expect(form(page).getByRole('button', { name: 'Search with my profile' })).toBeVisible()
+  await form(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(form(page)).toHaveCount(0)
+  expect(server.searches).toBe(0)
+})
+
+test('while it searches, the line has my new words, and the old jobs are paler', async ({ page }) => {
+  const server = await answerJobs(page, jobs(2))
+  await answerLetters(page, [])
+  let goOn = () => {}
+  const wait = new Promise<void>((resolve) => { goOn = resolve })
+  await page.route('**/api/jobs/search', async (route) => { await wait; await route.fallback() })
+  await page.goto('/jobs')
+  await page.getByRole('button', { name: 'Change' }).click()
+  await form(page).getByLabel('Place').fill('Hamburg')
+  await form(page).getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByText('Frontend Entwickler within 25 km of Hamburg')).toBeVisible()
+  await expect(page.getByText('Searching the job board')).toBeVisible()
+  await expect(tab(page, '2 jobs')).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Jobs', exact: true })).toHaveCSS('opacity', '0.55')
+  goOn()
+  await expect(tab(page, '2 jobs')).toBeVisible()
+  await expect(page.getByText('Searching the job board')).toHaveCount(0)
+  expect(server.sent).toEqual([{ search_terms: ['Frontend Entwickler'], where: 'Hamburg', radius_km: 25 }])
+})
+
+test('the word that I am still typing is searched too, also if it needs another line', async ({ page }) => {
+  const server = await answerJobs(page, jobs(2))
+  await answerLetters(page, [])
+  await page.goto('/jobs')
+  await page.getByRole('button', { name: 'Change' }).click()
+  const long = 'Anwendungsentwickler Krankenhausinformationssysteme'
+  await words(page).fill(long)
+  // As a hand does it: the button must not move away between the two.
+  const box = (await form(page).getByRole('button', { name: 'Search', exact: true }).boundingBox())!
+  await page.mouse.move(box.x + 20, box.y + 5)
+  await page.mouse.down()
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+  await expect.poll(() => server.sent).toEqual([{ search_terms: ['Frontend Entwickler', long], where: 'Berlin', radius_km: 25 }])
+})
+
+test('"Search" says what is missing, and searches nothing', async ({ page }) => {
+  const server = await answerJobs(page, jobs(2))
+  await answerLetters(page, [])
+  await page.goto('/jobs')
+  await page.getByRole('button', { name: 'Change' }).click()
+  await words(page).press('Backspace')
+  await words(page).press('Backspace')
+  const search = form(page).getByRole('button', { name: 'Search', exact: true })
+  await search.click()
+  await expect(form(page).getByRole('alert')).toHaveText('The search needs at least one word.')
+  await expect(words(page)).toBeFocused()
+  await words(page).fill('Vue')
+  await form(page).getByLabel('Place').fill('')
+  await search.click()
+  await expect(form(page).getByRole('alert')).toHaveText('The search needs a place.')
+  await expect(form(page).getByLabel('Place')).toBeFocused()
+  expect(server.searches).toBe(0)
+})
+
+test('an old search is repeated with my own words, but one of my profile sends nothing', async ({ page }) => {
+  const old = new Date(Date.now() - 13 * 3_600_000).toISOString()
+  const server = await answerJobs(page, jobs(2), old)
+  await answerLetters(page, [])
+  await page.goto('/')
+  await expect.poll(() => server.sent).toEqual([{}])
+  server.searchedAt = old
+  server.search = own
+  await page.reload()
+  await expect.poll(() => server.sent).toEqual([{}, { search_terms: ['Vue', 'Python'], where: 'Kiel', radius_km: 50 }])
+})
+
+test('if the job board has more jobs than the app has read, the end of the list says so', async ({ page }) => {
+  const server = await answerJobs(page, [job('1', { is_new: true }), job('2')])
+  server.more = 212
+  await answerLetters(page, [])
+  await page.goto('/jobs')
+  await expect(page.getByText('The job board has up to 212 more jobs for these words.')).toBeVisible()
+  await tab(page, '1 new').click()
+  await expect(page.getByText('The job board has up to')).toHaveCount(0)
 })

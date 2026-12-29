@@ -61,7 +61,7 @@ test('the first search runs by itself, and an answer without jobs says so', asyn
   const wait = new Promise<void>((resolve) => { goOn = resolve })
   await page.route('**/api/jobs/search', async (route) => { await wait; await route.fallback() })
   await page.goto('/')
-  await expect(page.getByText('The app searches for jobs that fit your profile.')).toBeVisible()
+  await expect(page.getByText('The app searches for jobs.')).toBeVisible()
   goOn()
   await expect(cards(page)).toHaveCount(2)
   expect(server.searches).toBe(1)

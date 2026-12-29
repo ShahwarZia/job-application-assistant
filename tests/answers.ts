@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Decision, FoundJob, Letter, LetterState } from '../app/types'
+import type { Decision, FoundJob, Letter, LetterState, NewSearch, UsedSearch } from '../app/types'
 
 /** Fictional answers of the API, for what the demo can't show or is too slow for. */
 
@@ -104,16 +104,23 @@ export async function answerLetters(page: Page, letters: Letter[]) {
   return server
 }
 
-/** Answers all questions about jobs. `searches` counts how often the page has searched. */
+/**
+ * Answers all questions about jobs. `searches` counts how often the page has searched, and `sent`
+ * holds what it has sent. A search finds the jobs in `jobs`, whatever its words are.
+ */
 export async function answerJobs(page: Page, jobs: FoundJob[], searchedAt: string | null = new Date().toISOString()) {
-  const server = { jobs, searchedAt, searches: 0, isDown: false, adText: 'Der Titel\nWir arbeiten mit Vue 3.' }
-  const list = () => ({ searched_at: server.searchedAt, search: null, counts: null, jobs: server.searchedAt ? server.jobs : [] })
+  const profile: UsedSearch = { search_terms: ['Frontend Entwickler'], where: 'Berlin', radius_km: 25, is_own: false }
+  const server = { jobs, searchedAt, search: searchedAt ? profile : null, more: 0, searches: 0, sent: [] as NewSearch[], isDown: false, adText: 'Der Titel\nWir arbeiten mit Vue 3.' }
+  const list = () => ({ searched_at: server.searchedAt, search: server.search, counts: { searches: 1, failed_searches: 0, found: 1, read: 1, failed: 0, gone: 0, not_read: 0, more_on_board: server.more }, jobs: server.searchedAt ? server.jobs : [] })
   await page.route('**/api/jobs{,/*}', (route) => {
     const path = new URL(route.request().url()).pathname.slice('/api/jobs'.length)
     if (path === '/search') {
       server.searches++
+      const sent: NewSearch = route.request().postDataJSON()
+      server.sent.push(sent)
       if (server.isDown) return route.fulfill({ status: 502, json: { detail: 'the job board gave no usable answer' } })
       server.searchedAt = new Date().toISOString()
+      server.search = sent.search_terms ? { search_terms: sent.search_terms, where: sent.where!, radius_km: sent.radius_km!, is_own: true } : profile
     }
     if (path === '/hidden') {
       if (server.isDown) return route.abort()

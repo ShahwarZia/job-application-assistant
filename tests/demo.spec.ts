@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import type { Letter } from '../app/types'
 import { cards, column, head } from './board'
 
@@ -8,8 +8,12 @@ test.beforeEach(async ({ request }) => {
   const setup = await (await request.get('/api/setup')).json()
   expect(setup.demo, 'only the demo may lose its letters').toBe(true)
   for (const { run_id } of await (await request.get('/api/letters')).json()) await request.delete(`/api/letters/${run_id}`)
+  await request.post('/api/jobs/search', { data: {} }) // the words of the profile
   for (const { ref } of (await (await request.get('/api/jobs')).json()).jobs) await request.post('/api/jobs/hidden', { data: { ref, hidden: false } })
 })
+
+/** The jobs on the page Jobs. */
+const rows = (page: Page) => page.getByRole('list', { name: 'Jobs', exact: true }).locator('> li')
 
 /** Writes a letter without the page, for a test that begins with a finished one. */
 async function writeLetter(request: APIRequestContext, ref = '10000-0000000001-S'): Promise<Letter> {
@@ -45,16 +49,64 @@ test('a job that is not for me stays off the board, also after a new search', as
 test('on the page Jobs, the ad that has opened by itself stays while its letter is written', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/jobs')
-  const rows = page.getByRole('list', { name: 'Jobs', exact: true }).locator('> li')
-  await expect(rows).toHaveCount(6)
-  await expect(rows.last()).toContainText('asks for English C2')
+  await expect(rows(page)).toHaveCount(6)
+  await expect(rows(page).last()).toContainText('asks for English C2')
   const card = page.getByRole('article', { name: 'Frontend Entwickler Vue und TypeScript' })
   await card.getByRole('button', { name: 'Write letter' }).click()
   await expect(card).toContainText('The model is writing it.')
   await expect(card).toContainText(/0:0\d/)
-  await expect(rows.first()).toContainText('Being written')
+  await expect(rows(page).first()).toContainText('Being written')
   await expect(card.getByRole('link', { name: 'Review letter' })).toBeVisible({ timeout: 40_000 })
-  await expect(rows.first()).toContainText('Needs you')
+  await expect(rows(page).first()).toContainText('Needs you')
+})
+
+test('my own search finds one job, also after a reload, and that of my profile finds all again', async ({ page }) => {
+  await page.goto('/jobs')
+  await expect(rows(page)).toHaveCount(6)
+  await page.getByRole('button', { name: 'Change' }).click()
+  const form = page.getByRole('form', { name: 'Search' })
+  const deletes = form.getByRole('button', { name: /Entwickler|entwickler/ })
+  const count = await deletes.count()
+  expect(count).toBeGreaterThan(0)
+  await form.getByText('Words or job titles').click()
+  await expect(form.getByLabel('Words or job titles')).toBeFocused()
+  await expect(deletes).toHaveCount(count) // the click on the label has deleted nothing
+  for (let left = count; left; left--) await deletes.first().click()
+  await form.getByLabel('Words or job titles').fill('Python')
+  await form.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(rows(page)).toHaveCount(1)
+  await page.reload()
+  await expect(page.getByText('Python within 25 km of Berlin')).toBeVisible()
+  await expect(rows(page)).toHaveCount(1)
+
+  // Only with the keyboard: a place where the demo has nothing.
+  await page.getByRole('button', { name: 'Change' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(form.getByLabel('Words or job titles')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(form.getByLabel('Place')).toBeFocused()
+  await page.keyboard.type('Hamburg')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('No jobs found. The demo only has six, all in Berlin.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Change' }).click()
+  await page.getByRole('button', { name: 'Search with my profile' }).click()
+  await expect(rows(page)).toHaveCount(6)
+})
+
+test('if the job board gives no answer, my words are still in the fields and the old jobs are there', async ({ page }) => {
+  await page.route('**/api/jobs/search', route => route.fulfill({ status: 502, json: { detail: 'the job board gives no answer' } }))
+  await page.goto('/jobs')
+  await expect(rows(page)).toHaveCount(6)
+  await page.getByRole('button', { name: 'Change' }).click()
+  const form = page.getByRole('form', { name: 'Search' })
+  await form.getByLabel('Place').fill('Hamburg')
+  await form.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(form.getByRole('alert')).toHaveText('The job board gives no answer.')
+  await expect(form.getByLabel('Place')).toHaveValue('Hamburg')
+  await expect(rows(page)).toHaveCount(6)
+  await form.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByText('The job board gives no answer. These jobs are from today at')).toBeVisible()
 })
 
 test('two letters are written one after the other, and one is approved', async ({ page, request, baseURL }) => {

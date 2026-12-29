@@ -3,7 +3,7 @@ import type { FoundJob } from '~/types'
 
 /** All jobs of the last search: the list on the left, and the ad of one of them on the right. */
 const { setup } = useSetup()
-const { searching, problem } = useFoundJobs()
+const { list, searching, problem } = useFoundJobs()
 const { all, fresh } = useJobList()
 const { letters } = useLetters()
 const { loaded } = useBoard()
@@ -42,6 +42,14 @@ watch(() => open.value?.ref, (ref) => {
   if (ref) last.value = ref
   if (!isDesk.value) window.scrollTo(0, 0) // the ad takes the place of the list
 })
+
+/** Why the list is empty. If a search has failed, the line above says it. */
+const nothing = computed(() => {
+  if (searching.value || problem.value || !loaded.value) return ''
+  if (list.value?.jobs.length) return 'All jobs of this search are off your list.'
+  return setup.value?.demo ? 'No jobs found. The demo only has six, all in Berlin.' : 'No jobs found. Check the place, or take other words and a wider area.'
+})
+const more = computed(() => tab.value.key === 'all' ? list.value?.counts?.more_on_board : 0)
 </script>
 
 <template>
@@ -51,7 +59,12 @@ watch(() => open.value?.ref, (ref) => {
     <section v-show="isDesk || !open" aria-label="All jobs" class="flex-1 pb-24 desk:overflow-y-auto desk:pb-6">
       <header class="px-5 pt-4.5 desk:px-5.5 desk:pt-11">
         <PageTitle class="-ml-0.5">Jobs</PageTitle>
-        <div v-if="loaded" role="group" aria-label="Which jobs" class="mt-7 mb-5 flex flex-wrap gap-x-6 gap-y-2.5 font-display text-[30px]/none font-extrabold desk:text-[36px]/none">
+        <JobsSearch v-if="list || problem" class="mt-7.5" />
+        <!-- It is there all the time, so that a screen reader hears when a search starts. -->
+        <p role="status" class="flex items-center gap-3 font-display text-[30px]/none font-extrabold desk:text-[36px]/none" :class="searching && 'mt-7 mb-5 pb-2'">
+          <template v-if="searching"><UIcon name="i-lucide-loader-circle" class="size-[0.9em] flex-none animate-spin text-primary" />Searching the job board</template>
+        </p>
+        <div v-if="loaded && !searching" role="group" aria-label="Which jobs" class="mt-7 mb-5 flex flex-wrap gap-x-6 gap-y-2.5 font-display text-[30px]/none font-extrabold desk:text-[36px]/none">
           <button
             v-for="{ key, label } in tabs" :key="key" type="button" :aria-pressed="tab.key === key"
             class="relative cursor-pointer pb-2 whitespace-nowrap hover:text-primary" :class="tab.key !== key && 'text-closed'" @click="wanted = key"
@@ -62,10 +75,10 @@ watch(() => open.value?.ref, (ref) => {
         </div>
       </header>
       <template v-if="loaded && jobs.length">
-        <p v-if="problem && !searching" role="status" class="px-5 pb-4 desk:px-5.5">The search for new jobs did not work. {{ problem }}</p>
-        <ul aria-label="Jobs"><JobsRow v-for="job in jobs" :key="job.ref" :job="job" :letter="letterOf(job)" :open="job === open" /></ul>
+        <ul aria-label="Jobs" :class="searching && 'opacity-55'"><JobsRow v-for="job in jobs" :key="job.ref" :job="job" :letter="letterOf(job)" :open="job === open" /></ul>
+        <p v-if="more" class="px-5 pt-6 text-soft desk:px-5.5">The job board has up to {{ more }} more jobs for these words. The app reads about 100 in one search, so you find the others with more exact words.</p>
       </template>
-      <BoardNoJobs v-else class="mt-6 px-5 desk:px-5.5" />
+      <BoardHint v-else-if="nothing" class="px-5 desk:px-5.5">{{ nothing }}</BoardHint>
     </section>
     <!-- key: another ad starts at its top, and with its first ten skills. -->
     <section v-if="open" :key="open.ref" aria-label="Job ad" class="flex flex-1 flex-col bg-writing px-4 pt-3 pb-19.5 desk:overflow-y-auto desk:px-5.5 desk:pt-11 desk:pb-0">
