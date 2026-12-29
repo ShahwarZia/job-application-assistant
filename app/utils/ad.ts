@@ -1,6 +1,3 @@
-import type { FoundJob } from '~/types'
-import { languageGap } from './columns'
-
 export interface AdLine { kind: 'heading' | 'item' | 'text', text: string }
 export interface Piece { text: string, marked: boolean }
 
@@ -27,8 +24,19 @@ export function markWords(text: string, words: string[]): Piece[] {
   return text.split(found).map((part, index) => ({ text: part, marked: index % 2 === 1 })).filter(piece => piece.text)
 }
 
-/** The line below the title: the company, and how well the job fits. */
-export function jobNote(job: FoundJob): string {
-  const gap = languageGap(job)
-  return `${job.employer}, ${gap ? `asks for better ${gap}` : `${job.skill_hits.length || 'none'} of your skills`}`
+/**
+ * Marks sentences in the lines of an ad, and answers with the pieces of each line. Some ads
+ * break a sentence over two lines. The API has joined them again, so one line alone would not
+ * have the whole sentence. It cuts a very long one, which then ends with "…".
+ */
+export function markSentences(lines: string[], sentences: string[]): Piece[][] {
+  const whole = sentences.map(sentence => sentence.replace(/\s*\S*…$/, '')) // the last word can be cut too
+  const result: Piece[][] = [[]]
+  for (const { text, marked } of markWords(lines.join('\n'), whole)) {
+    text.split('\n').forEach((part, index) => {
+      if (index) result.push([])
+      if (part) result.at(-1)!.push({ text: part, marked })
+    })
+  }
+  return result
 }

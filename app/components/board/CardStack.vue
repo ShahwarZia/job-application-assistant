@@ -41,7 +41,8 @@ watch(front, async () => {
 
 <template>
   <div ref="stack" class="flex flex-1 flex-col" @focusin="wasHere = true" @focusout="leave">
-    <p v-if="more" class="mb-2 text-center text-soft">and {{ more }} more</p>
+    <!-- The space above and below is only for the thumb. It moves nothing, because a link is inline. -->
+    <p v-if="more" class="mb-2 text-center text-soft"><NuxtLink :to="step === 'found' ? '/jobs' : '/letters'" class="py-2.5 underline underline-offset-4 hover:text-primary">and {{ more }} more</NuxtLink></p>
     <!--
       Each card moves to its new place: Vue notes the old place and lets it slide from there.
       The nearer card lies on top. So a card that goes to the back passes behind the others,

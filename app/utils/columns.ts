@@ -10,23 +10,26 @@ export const STEPS = [
 export type StepKey = typeof STEPS[number]['key']
 
 export const hintOf = (key: StepKey) => STEPS.find(step => step.key === key)!.hint
+export const labelOf = (key: StepKey) => STEPS.find(step => step.key === key)!.label
 
-/** The language that a job asks for and that you don't speak well enough. */
-export const languageGap = (job: FoundJob) =>
-  job.languages.find(language => language.verdict === 'gap' && !language.optional)?.language
+/** The step where a letter is. */
+export function stepOf({ state }: LetterSummary): Exclude<StepKey, 'found'> {
+  if (state.kind === 'writing' || state.kind === 'queued') return 'writing'
+  return state.kind === 'exported' ? 'approved' : 'you'
+}
 
-/** What lies in which column, in its order. */
+/** What lies in which column, in its order. `jobs` are those of `wantedJobs()`. */
 export function toColumns(jobs: FoundJob[], letters: LetterSummary[]) {
-  const inState = (...kinds: LetterSummary['state']['kind'][]) => letters.filter(letter => kinds.includes(letter.state.kind))
+  const inStep = (step: StepKey) => letters.filter(letter => stepOf(letter) === step)
+  const isReview = ({ state }: LetterSummary) => state.kind === 'review'
   const before = ({ state }: LetterSummary) => state.kind === 'queued' ? state.before : 0
 
   const taken = new Set(letters.map(letter => letter.job?.ref))
-  const open = jobs.filter(job => !job.is_hidden && !taken.has(job.ref))
   return {
-    found: [...open.filter(job => !languageGap(job)), ...open.filter(languageGap)],
-    writing: inState('writing', 'queued').sort((a, b) => before(a) - before(b)),
-    you: [...inState('review'), ...inState('failed', 'stopped')],
-    approved: inState('exported'),
+    found: jobs.filter(job => !taken.has(job.ref)),
+    writing: inStep('writing').sort((a, b) => before(a) - before(b)),
+    you: [...inStep('you').filter(isReview), ...inStep('you').filter(letter => !isReview(letter))],
+    approved: inStep('approved'),
   }
 }
 export type Columns = ReturnType<typeof toColumns>

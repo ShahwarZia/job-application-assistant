@@ -20,7 +20,40 @@ test('of many jobs, only the next ones and the one before are there', async ({ p
   await answerJobs(page, jobs(37))
   await page.goto('/')
   await expect(cards(page)).toHaveText(isMobile ? ['Job 1', 'Job 2', 'Job 3', 'Job 37'] : ['Job 1', 'Job 2', 'Job 3', 'Job 4', 'Job 5', 'Job 37'])
-  await expect(page.getByText(isMobile ? 'and 33 more' : 'and 31 more')).toBeVisible()
+  await page.getByRole('link', { name: isMobile ? 'and 33 more' : 'and 31 more' }).click()
+  await expect(page).toHaveURL('/jobs')
+  await expect(page.getByRole('list', { name: 'Jobs', exact: true }).locator('> li')).toHaveCount(37)
+})
+
+test('of many letters, the link to the others leads to the page Letters', async ({ page, isMobile }) => {
+  await answerJobs(page, [])
+  const states = [{ kind: 'review' as const }, { kind: 'exported' as const }]
+  await answerLetters(page, states.flatMap((state, group) => Array.from({ length: 8 }, (_, index) => letter(`${group * 8 + index + 1}`, state))))
+  for (const name of ['Needs you', 'Approved']) {
+    await page.goto('/')
+    await head(page, name).click()
+    await column(page, name).getByRole('link', { name: isMobile ? 'and 4 more' : 'and 2 more' }).press('Enter')
+    await expect(page).toHaveURL('/letters')
+    await expect(page.getByRole('heading', { level: 1, name: 'Letters' })).toBeVisible()
+  }
+})
+
+test('without more jobs, a button leads to the search, also from the narrow column', async ({ page, isMobile }) => {
+  await answerJobs(page, [])
+  const letters = await answerLetters(page, [])
+  await page.goto('/')
+  await expect(page.getByText('No more jobs here. With other words you find more.')).toBeVisible()
+  await page.getByRole('link', { name: 'Change the search' }).click()
+  await expect(page).toHaveURL('/jobs')
+  await expect(page.getByRole('button', { name: 'Change' })).toBeVisible()
+  if (isMobile) return // a phone has no narrow column
+  letters.letters = [letter('1', { kind: 'review' })]
+  await page.goto('/')
+  await expect(head(page, 'Needs you')).toHaveAttribute('aria-expanded', 'true')
+  const button = column(page, 'Found').getByRole('link', { name: 'Change the search' })
+  expect((await button.boundingBox())!.height).toBeLessThan(50) // one line, it fits into the column
+  await button.click()
+  await expect(page).toHaveURL('/jobs')
 })
 
 test('the cards slide to their place, but not if the system asks for less motion', async ({ page }) => {
@@ -61,7 +94,7 @@ test('the first search runs by itself, and an answer without jobs says so', asyn
   const wait = new Promise<void>((resolve) => { goOn = resolve })
   await page.route('**/api/jobs/search', async (route) => { await wait; await route.fallback() })
   await page.goto('/')
-  await expect(page.getByText('The app searches for jobs that fit your profile.')).toBeVisible()
+  await expect(page.getByText('The app searches for jobs.')).toBeVisible()
   goOn()
   await expect(cards(page)).toHaveCount(2)
   expect(server.searches).toBe(1)
@@ -197,10 +230,10 @@ test('"Not for me" takes a job off the board, and "Undo" puts it in front again'
   await cards(page).nth(1).click()
   await page.getByRole('article', { name: 'Job 2' }).getByRole('button', { name: 'Not for me' }).click()
   await expect(cards(page)).toHaveText(['Job 3', 'Job 4', 'Job 1'])
-  await expect(page.getByText('Job 2 is off your board', { exact: true })).toBeVisible()
+  await expect(page.getByText('Job 2 is off your list', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(cards(page)).toHaveText(['Job 2', 'Job 3', 'Job 4', 'Job 1'])
-  await expect(page.getByText('Job 2 is off your board', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Job 2 is off your list', { exact: true })).toHaveCount(0)
 })
 
 test('"Undo" is there for 8 seconds', async ({ page }) => {
@@ -225,7 +258,7 @@ test('if a job can\'t be hidden, it stays and a message says why', async ({ page
   await expect(cards(page)).toHaveCount(2)
   server.isDown = true
   await page.getByRole('button', { name: 'Not for me' }).click()
-  await expect(page.getByText('The job is still on your board', { exact: true })).toBeVisible()
+  await expect(page.getByText('The job is still on your list', { exact: true })).toBeVisible()
   await expect(cards(page)).toHaveText(['Job 1', 'Job 2'])
 })
 

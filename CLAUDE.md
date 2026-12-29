@@ -2,7 +2,7 @@
 
 The web page for the API of `cover-letter-agent`: a Nuxt app that shows jobs for my profile and the cover letters for my review. The API is in Python and in its own repo. `uvx` loads it from GitHub, so nobody needs a clone.
 
-Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. I review, change, send back and approve a letter on its own page, and Letters lists all of them. Jobs and My data have only their heading.
+Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. On Jobs, I search with my own words and see all found jobs, with one ad beside them. I review, change, send back and approve a letter on its own page, and Letters lists all of them. My data has only its heading.
 
 ## Commands
 
@@ -48,7 +48,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 | Column | What lies in it |
 |---|---|
-| Found | jobs without a letter that I haven't hidden. Those that ask for a language I don't speak well enough come last |
+| Found | jobs without a letter that I haven't hidden. Those that ask for a language I don't speak well enough come last, or the switch on Jobs hides them |
 | Being written | first the one that is written now, then the queue in its order |
 | Needs you | first the letters to review, then failed and stopped ones. If something lies here, it has the green circle, otherwise "Found" |
 | Approved | exported letters |
@@ -56,6 +56,17 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - When Home opens, the first of these that isn't empty is wide: Needs you, Found, Being written, Approved. After that, only my click changes it, so nothing takes away what I am reading.
 - The cards are a ring (`utils/ring.ts`): their order never changes, only the one in front. The top strip is the card before it. `useFrontCard()` remembers the front card, so the narrow column and the wide one always show the same.
 - If a button doesn't work, a message at the top right gives the reason from the API (`problemOf()`), and the card stays where it was.
+
+## The page Jobs
+
+- `utils/job.ts` decides which jobs I see and in which order (`wantedJobs()`). `useJobList()` gives this list to Home and to Jobs, or their numbers wouldn't fit together. Jobs shows more than "Found", because it also has the jobs with a letter.
+- `jobs/Card.vue` is the card of a job on both pages, with the right button for each state of its letter.
+- **My own search changes Home too.** The API remembers only one search, the last one. "Search again", and the search that runs by itself after 12 hours, repeat it with my words. If the last search came from my profile, the app sends no words, so the API takes what my profile says today. "Search with my profile" goes back to that.
+- Nothing is searched before I click "Search", because each search sends many requests to the job board. If it fails, my words stay in the fields and the old jobs in the list.
+- **The switch** for jobs that ask for a better language counts for both pages, and a cookie remembers it for a year. If it hides the last jobs, both pages say so. Otherwise an empty Home would have no reason.
+- The app can be wrong about a language, so a wave marks the sentence in the ad. The API joins lines and cuts long sentences, so `markSentences()` searches in the whole text and not line by line.
+- **Which ad is open** stands in the URL (`?job=`). Without it, a desktop opens the best job without a letter. This one has to stay when I start its letter. Otherwise the next job takes its place just when I want to see the clock.
+- After "Not for me", a desktop opens the next job. A phone goes back to the list, or an ad that I haven't chosen would cover it.
 
 ## The review of a letter
 
@@ -72,8 +83,8 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 ## Browser tests
 
-- `tests/demo.spec.ts` is the only file that changes the demo. It runs once and not for each project, and it deletes all letters of the demo first.
-- All other tests of the board, the review and the list give their own answers with `page.route()`, from `tests/answers.ts`. So they don't depend on what lies in the demo. The object that `answerLetters()` or `answerJobs()` returns can be changed during a test, as the API would do it.
+- `tests/demo.spec.ts` is the only file that changes the demo. It runs once and not for each project. Before each test, it deletes all letters of the demo, searches with the profile and puts all hidden jobs back.
+- All other tests of the board, the jobs, the review and the list give their own answers with `page.route()`, from `tests/answers.ts`. So they don't depend on what lies in the demo. The object that `answerLetters()` or `answerJobs()` returns can be changed during a test, as the API would do it.
 - `tests/board.ts` finds the columns and cards, on the desktop and on a phone.
 - If a test needs the time to pass, it moves the clock with `page.clock` and doesn't wait. Only the demo really needs its seconds for a letter.
 
@@ -107,3 +118,9 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - On a screen with 150 % scaling, thin green lines show between the white strips of the letter. The shadow of 1 px in `review/Sheet.vue` closes them.
 - A mark of the pencil needs a column of its own (`review/Note.vue`). On the edge of the text, it is in the wrong place in a smaller window.
 - `[data-problem]` marks the reasons, and they stand in the page in the order of `problemsOf()`. The approval that stops finds the new one by its place, so don't change only one of the two.
+- `UInputTags` inside a plain `<label>`: a click on the label deletes the first word, because a label belongs to the first button in it. With `UFormField` it belongs to the input.
+- The last word in `UInputTags` isn't in the list before I press Enter. So the field has `add-on-blur`. "Search" is never disabled because something is missing: a disabled button swallows the click that adds the word. It says what is missing instead.
+- That last word can need another line, and then "Search" moves away before the release of the mouse. So its row has `@mousedown.prevent`, and `submit()` leaves the field itself.
+- The job board corrects a typing mistake in a place. For a place that it doesn't know, it finds nothing and gives no error. So the page says "Check the place" when there are no jobs.
+- A hidden list loses its scroll position, and on a phone the ad takes the place of the list. So `pages/jobs.vue` remembers it.
+- "All jobs" on a phone goes back in the history if I have come from the list. A normal link would add a step, and the Back button would open the ad again.
