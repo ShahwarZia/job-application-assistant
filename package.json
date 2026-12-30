@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "from-api": "uvx --python 3.14 --from git+https://github.com/ShahwarZia/cover-letter-agent@v0.4.0",
+    "from-api": "uvx --python 3.14 --from git+https://github.com/ShahwarZia/cover-letter-agent@v0.5.1",
     "api": "pnpm from-api cover-letter serve",
     "start": "nuxt build && concurrently --kill-others --names api,page \"pnpm api\" \"node scripts/serve.mjs\"",
     "demo": "nuxt build && concurrently --kill-others --names api,page \"pnpm api --demo --port 8001\" \"node --env-file=.env.demo scripts/serve.mjs\"",
