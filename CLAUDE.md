@@ -37,6 +37,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - `ssr: false`: only I use this app, on my own PC. Nothing has to be rendered on a server for search engines, and there is no second place where a page can fail. The Nuxt server still runs, for the requests to the API.
 - The default address of the API is the demo (8001). Only `scripts/serve.mjs` sets my own API (8000), and only if `.env.demo` hasn't set an address. So a missing setting never shows my real letters.
 - Without an address, the finished build and `nuxt dev` listen in the whole network, and the build takes every host name. `pnpm dev` has `--host 127.0.0.1`. For the build, `scripts/serve.mjs` sets it, and `server/middleware/host.ts` refuses other host names (DNS rebinding). The API can't check that, because all its requests come from this server.
+- To open my app on my iPad through a private network (Tailscale Serve), I start it with `NUXT_EXTRA_HOST=my-pc.example.ts.net pnpm start`. Then `server/middleware/host.ts` lets exactly this name through too, and by default none. The app still listens only on 127.0.0.1. The name does nothing in `.env`, because only the API reads that file, and the server of the page must not know my key.
 - The page is ready before the API. `useSetup()` asks `GET /api/setup` every second until it answers, once for the whole app.
 - `.env` holds the settings for the model. The API reads it from the folder where it starts, and that is this repo.
 
