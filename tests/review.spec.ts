@@ -427,6 +427,22 @@ test('a problem is new if it is another one, although there are not more of them
   expect(actions(server)).toEqual(['edit'])
 })
 
+test('after I have corrected a fact, the approval stops and shows the new mark, although the text is the same', async ({ page }) => {
+  await page.clock.install()
+  const old = { text: 'Ich habe drei Jahre mit Vue 3 gearbeitet.', facts: ['F1'], problems: [] }
+  const server = await answerLetters(page, [review({ paragraphs: [old] })])
+  await page.goto('/letters/1')
+  server.problemsNow = [{ ...old, problems: [{ words: 'drei Jahre', reason: '"drei Jahre" doesn\'t follow from your facts', typed: false }] }]
+  await approve(page).click()
+  await expect(text(page).locator('.pencil-wave')).toHaveText('drei Jahre')
+  await expect(page.getByRole('region', { name: /^Notifications/ })).toContainText('your facts have changed, and the check found a new problem')
+  await expect(openPdf(page)).toHaveCount(0)
+  await page.clock.runFor(1000)
+  await approveAnyway(page).click()
+  await expect(openPdf(page)).toBeVisible()
+  expect(server.decisions.map(({ action, etag }) => [action, etag])).toEqual([['approve', 'x'], ['approve', 'x']])
+})
+
 test('without a new problem, one click approves, also with my last words', async ({ page }) => {
   await page.clock.install()
   const old = { text: 'Seit 2014 arbeite ich dort.', facts: [], problems: [typedProblem('2014')] }

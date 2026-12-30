@@ -72,6 +72,32 @@ test('the skill that I drag to the front is the first one on Home and Jobs, with
   await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
 })
 
+test('I add a fact, give it another place and delete it, and my other facts stay', async ({ page, request }) => {
+  const facts = async () => (await (await request.get('/api/facts')).json()) as { text: string, place: { kind: string } }[]
+  const before = await facts()
+  const mine = { old: 'Ich lerne gern neue Sprachen.', new: 'Ich lerne gern neue Programmiersprachen.' }
+  await page.goto('/data/facts')
+  await page.getByRole('region', { name: 'About you' }).getByRole('button', { name: 'Add a fact' }).click()
+  const field = page.getByRole('textbox', { name: 'A fact about you' })
+  await field.fill(`${mine.old} Tel. ${ERIKA.phone}`)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('alert')).toContainText('Your fact holds your contact details (phone)')
+  await field.fill(mine.old)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: `Change: ${mine.old}` }).click()
+  await field.fill(mine.new)
+  await page.getByRole('combobox', { name: 'Where it belongs' }).click()
+  await page.getByRole('option', { name: 'Education' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.reload()
+  await page.getByRole('region', { name: 'Education' }).getByRole('button', { name: `Change: ${mine.new}` }).click()
+  expect((await facts()).filter(fact => fact.text === mine.new).map(fact => fact.place.kind)).toEqual(['education'])
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('button', { name: `Change: ${mine.new}` })).toHaveCount(0)
+  expect(await facts()).toEqual(before)
+})
+
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
   await page.goto('/')
   await expect(head(page, 'Found')).toHaveAttribute('aria-expanded', 'true')

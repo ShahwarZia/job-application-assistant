@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Career, Contact, DraftProfile, Profile } from '../app/types'
+import type { Career, Contact, DraftProfile, NewFact, Profile, SavedFact } from '../app/types'
 
 /** The fictional person of the demo. */
 export const ERIKA: Contact = { name: 'Erika Mustermann', street: 'Musterweg 12', city: '10115 Berlin', email: 'erika.mustermann@example.com', phone: '030 23125042' }
@@ -36,6 +36,29 @@ export async function answerData(page: Page, start: { profile: Profile | null, c
     })
   }
   return data
+}
+
+/** The facts as the API keeps them, and the career. `sent` holds what the page has saved, and `refusal` is the reason if nothing can be saved. */
+export async function answerFacts(page: Page, facts: SavedFact[], career: Career | null) {
+  const server = { facts, refusal: '', sent: [] as NewFact[] }
+  await page.route('**/api/career', route => career ? route.fulfill({ json: career }) : route.fulfill({ status: 409, json: { detail: 'there is no career yet' } }))
+  await page.route('**/api/facts{,/*}', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[3]
+    const method = route.request().method()
+    if (method === 'GET') return route.fulfill({ json: server.facts })
+    if (id && !server.facts.some(fact => fact.id === id)) return route.fulfill({ status: 404, json: { detail: 'there is no such fact any more, load your facts again' } })
+    if (server.refusal) return route.fulfill({ status: 409, json: { detail: server.refusal } })
+    if (method === 'DELETE') {
+      server.facts = server.facts.filter(fact => fact.id !== id)
+      return route.fulfill({ status: 204 })
+    }
+    const { text, place }: NewFact = route.request().postDataJSON()
+    server.sent.push({ text, place })
+    const saved = { id: id ?? 'F20', text: text.split(/\s+/).filter(Boolean).join(' '), place }
+    server.facts = id ? server.facts.map(fact => fact.id === id ? saved : fact) : [...server.facts, saved]
+    return route.fulfill({ json: saved })
+  })
+  return server
 }
 
 /** Drags with the mouse, to the left edge of `to`. `dragTo()` lets go at once, and a hand never does. */
