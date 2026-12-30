@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Topic } from '../app/types'
-import { answerFacts, answerInterview, CAREER, topic } from './data'
+import { answerFacts, answerInterview, CAREER, sentence, topic } from './data'
 import { answerSetup } from './setup'
 
 const ABOUT = topic('a', ['Who are you?', 'What do you like?'])
@@ -22,10 +22,10 @@ async function openTopic(page: Page, isMobile: boolean, name: RegExp) {
 
 async function openInterview(page: Page, topics = [ABOUT, JOB, GAP], { career = CAREER as typeof CAREER | null, prepared = topics } = {}) {
   const setup = await answerSetup(page)
-  await answerFacts(page, [], career)
+  const my = await answerFacts(page, [], career)
   const server = await answerInterview(page, topics, prepared)
   await page.goto('/data/interview')
-  return { setup, server }
+  return { setup, server, my }
 }
 
 test('the questions come only after my click, and the first topic opens', async ({ page, isMobile }) => {
@@ -228,4 +228,192 @@ test('after a new CV, I look for new questions, and my answers stay', async ({ p
   await expect(page.getByRole('list', { name: 'Topics' }).getByRole('listitem')).toHaveCount(3)
   await expect(field(page, 'Who are you?')).toHaveValue('A developer')
   expect(server.saves).toEqual([['A developer', '']]) // before it asks, or the API could change the questions
+})
+
+const MUSTER = { kind: 'work', employer: 'Muster Praxissoftware GmbH' } as const
+const OF_JOB = [
+  sentence('Den Kalender benutzen Arztpraxen.', [1], { place: MUSTER }),
+  sentence('Das spart den Praxen 30 Minuten.', [1], { place: MUSTER, marks: [{ words: '30 Minuten', reason: '30 is not in your answers' }] }),
+  sentence('Schwierig war die Suche.', [2], { place: MUSTER }),
+]
+const JOB_ANSWERED = withAnswers(JOB, 'doctors', 'the search')
+const JOB_WRITTEN = { ...JOB_ANSWERED, sentences: OF_JOB }
+const tick = (page: Page, number: number) => page.getByRole('checkbox', { name: `Sentence ${number} is true` })
+const rows = (page: Page) => page.getByRole('list', { name: 'Sentences' }).getByRole('listitem')
+/** The box itself is invisible. You click the pencil in front of it. */
+const clickTick = (page: Page, number: number) => rows(page).nth(number - 1).locator('label').click()
+
+test('the AI writes only after my click, I check each sentence next to my words, and those with a tick become facts', async ({ page }) => {
+  const { server, setup } = await openInterview(page, [JOB, GAP])
+  server.written = OF_JOB
+  await expect(button(page, 'Make sentences')).toBeDisabled() // there is nothing to read yet
+  await field(page, 'Who uses it?').fill('doctors')
+  await field(page, 'What was hard?').fill('the search')
+  expect(server.writes).toBe(0)
+  await button(page, 'Make sentences').click()
+  await expect(rows(page)).toHaveCount(3)
+  await expect(heading(page, 'Muster Praxissoftware GmbH')).toBeFocused()
+  expect(server.saves.at(-1)).toEqual(['doctors', 'the search'])
+  await expect(rows(page).nth(2)).toContainText('You have said:the search')
+
+  await expect(tick(page, 1)).toBeChecked()
+  await expect(tick(page, 2)).not.toBeChecked()
+  await expect(rows(page).nth(1)).toContainText('30 is not in your answers. Is it true?')
+  await field(page, 'Sentence 2').fill('Das spart den Praxen Zeit.')
+  await expect(rows(page).nth(1)).not.toContainText('Is it true?')
+  await expect(tick(page, 2)).not.toBeChecked() // that is my decision
+  await expect(button(page, 'Save 2 facts')).toBeVisible()
+  await clickTick(page, 2)
+  await clickTick(page, 3)
+  await rows(page).first().getByRole('combobox').click()
+  await page.getByRole('option', { name: 'Own projects' }).click()
+  setup.me = 'ok'
+  await button(page, 'Save 2 facts').click()
+  await expect(messages(page)).toContainText('2 facts saved')
+  await expect(heading(page, 'Since 07/2026')).toBeFocused()
+  expect(server.approved).toEqual([[{ text: 'Den Kalender benutzen Arztpraxen.', place: { kind: 'own_project', employer: '' } }, { text: 'Das spart den Praxen Zeit.', place: MUSTER }]])
+  expect(server.writes).toBe(1)
+})
+
+test('if I change an answer, only its sentences go, and my changes in the others stay', async ({ page }) => {
+  const { server } = await openInterview(page, [JOB_WRITTEN])
+  await field(page, 'Sentence 3').fill('Schwierig war nur die Suche.')
+  await button(page, 'Change my answers').click()
+  await expect(page.getByText('If you change an answer, its sentences are deleted.')).toBeVisible()
+  await field(page, 'Who uses it?').fill('hospitals')
+  await field(page, 'Who uses it?').blur()
+  await expect.poll(() => server.saves).toHaveLength(1)
+  await button(page, 'Back to the sentences').click()
+  await expect(rows(page)).toHaveCount(1)
+  await expect(field(page, 'Sentence 1')).toHaveValue('Schwierig war nur die Suche.')
+  await expect(messages(page)).toHaveCount(0)
+})
+
+test('the page says before the click that new sentences replace my changes', async ({ page }) => {
+  const { server } = await openInterview(page, [JOB_WRITTEN])
+  server.written = OF_JOB
+  const note = page.getByText('If the AI writes them again, your changes are gone.')
+  await button(page, 'Change my answers').click()
+  await expect(button(page, 'Write them again')).toBeVisible()
+  await expect(note).toHaveCount(0)
+  await button(page, 'Back to the sentences').click()
+  await field(page, 'Sentence 1').fill('Mein Satz.')
+  await expect(note).toHaveCount(0) // nothing here writes them again
+  await button(page, 'Change my answers').click()
+  await expect(note).toBeVisible()
+  await button(page, 'Write them again').click()
+  await expect(field(page, 'Sentence 1')).toHaveValue('Den Kalender benutzen Arztpraxen.')
+})
+
+test('the AI asks back once, and I can answer or ignore it', async ({ page }) => {
+  const { server } = await openInterview(page, [JOB_ANSWERED, GAP])
+  server.written = OF_JOB.slice(0, 1)
+  server.more = ['What did they do before?']
+  await button(page, 'Make sentences').click()
+  await expect(page.getByText('One more question: What did they do before?')).toBeVisible()
+  await expect(button(page, 'Save 1 fact')).toBeVisible()
+  await field(page, 'What did they do before?').fill('paper')
+  await expect(button(page, 'Save 1 fact without it')).toBeVisible()
+  await button(page, 'Write them again with my new answer').click()
+  await expect.poll(() => server.writes).toBe(2)
+  expect(server.saves.at(-1)).toEqual(['doctors', 'the search', 'paper'])
+  await expect(button(page, 'Save 1 fact')).toBeVisible() // the AI has read it, also if no sentence uses it
+})
+
+test('without a sentence, I can tell more or finish without a fact, and that is never the green button', async ({ page }) => {
+  const { server } = await openInterview(page, [JOB_ANSWERED, GAP])
+  await button(page, 'Make sentences').click()
+  await expect(page.getByText('The AI has found no new fact in your answers.')).toBeVisible()
+  await field(page, 'Who uses it?').fill('doctors in Berlin')
+  await expect(page.getByText('The AI has found no new fact in your answers.')).toHaveCount(0)
+  await button(page, 'Make sentences').click()
+  await expect(button(page, 'Finish without a fact')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await button(page, 'Finish without a fact').click()
+  await expect(messages(page)).toContainText('Done, without a new fact')
+  await expect(heading(page, 'Since 07/2026')).toBeVisible()
+  expect(server.approved).toEqual([[]])
+})
+
+test('without any tick, "Save" says that no fact comes out of it, and it isn\'t green', async ({ page }) => {
+  await openInterview(page, [JOB_WRITTEN])
+  await expect(tick(page, 1)).toBeChecked()
+  await clickTick(page, 1)
+  await clickTick(page, 3)
+  await expect(button(page, 'Finish without a fact')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
+
+test('I go on with another topic while the AI writes, and its answer doesn\'t take me back', async ({ page, isMobile }) => {
+  const { server } = await openInterview(page, [JOB_ANSWERED, withAnswers(GAP, 'a course')])
+  server.written = OF_JOB
+  let release = () => {}
+  server.before = () => new Promise<void>((resolve) => { release = resolve })
+  const asked = page.waitForRequest('**/sentences')
+  await button(page, 'Make sentences').click()
+  await asked
+  server.before = undefined
+  await openTopic(page, isMobile, /Since/)
+  await field(page, 'What have you done since').fill('a course about websites')
+  await field(page, 'What have you done since').blur()
+  await expect.poll(() => saved(server, 'c')).toEqual(['a course about websites']) // it doesn't wait for the AI
+  if (isMobile) await page.locator('summary').click()
+  const job = page.getByRole('list', { name: 'Topics' }).getByRole('button', { name: /Muster/ })
+  await expect(job).toContainText('The AI writes ...')
+  await field(page, 'What have you done since').focus()
+  release()
+  await expect(job).toContainText('please check')
+  await expect(field(page, 'What have you done since')).toBeFocused()
+  await expect(page).toHaveURL(/\?topic=c$/)
+  await job.click()
+  await expect(rows(page)).toHaveCount(3)
+})
+
+test('if the AI gives no sentences, the reason is there and nothing is lost', async ({ page }) => {
+  const { server } = await openInterview(page, [JOB_ANSWERED])
+  await expect(field(page, 'Who uses it?')).toHaveValue('doctors')
+  server.refusal = 'the model gave no usable answer, the terminal says why'
+  await button(page, 'Make sentences').click()
+  await expect(page.getByRole('alert')).toHaveText('The model gave no usable answer, the terminal says why.')
+  await expect(field(page, 'Who uses it?')).toHaveValue('doctors')
+  await expect(button(page, 'Make sentences')).toBeEnabled()
+})
+
+test('a second click on "Save" is no mistake, also if the answer to the first one gets lost', async ({ page }) => {
+  const { server, my } = await openInterview(page, [JOB_WRITTEN, GAP])
+  await button(page, 'Save 2 facts').dblclick()
+  await expect(messages(page)).toContainText('2 facts saved')
+  await expect(page.getByRole('alert').filter({ hasText: 'done' })).toHaveCount(0)
+  expect(server.approved).toHaveLength(1)
+
+  server.topics = [JOB_WRITTEN, GAP]
+  server.getsLost = true
+  my.facts = [OF_JOB[0]!, OF_JOB[2]!].map(({ text, place }, i) => ({ id: `F${i + 1}`, text, place }))
+  await page.goto('/data/interview?topic=b')
+  await button(page, 'Save 2 facts').click()
+  await expect(messages(page)).toContainText('2 facts saved')
+  await expect(heading(page, 'Since 07/2026')).toBeVisible()
+  await expect(page.locator('main').getByRole('alert')).toHaveCount(0)
+})
+
+test('if another window has finished the topic, I can copy my sentences that are no facts', async ({ page }) => {
+  const { server, my } = await openInterview(page, [JOB_WRITTEN, GAP])
+  await field(page, 'Sentence 1').fill('Mein Satz.')
+  server.topics = [{ ...JOB, state: 'done' }, GAP]
+  my.facts = [{ id: 'F1', text: OF_JOB[2]!.text, place: MUSTER }]
+  await button(page, 'Save 2 facts').click()
+  await expect(messages(page)).toHaveCount(1)
+  await expect(messages(page)).toContainText('Your sentence is not saved, because another window has finished this topicMein Satz.')
+  await expect(page.getByText('This topic is done.')).toBeVisible()
+  await expect(page.locator('main').getByRole('alert')).toHaveCount(0)
+})
+
+test('a sentence that is too long or has my phone number is refused, and my text stays', async ({ page }) => {
+  const { server } = await openInterview(page, [JOB_WRITTEN])
+  await field(page, 'Sentence 1').fill('x'.repeat(401))
+  await expect(rows(page).first()).toContainText('401 characters, and 400 are the most.')
+  await expect(button(page, 'Save 2 facts')).toBeDisabled()
+  await field(page, 'Sentence 1').fill('030 23125042')
+  server.refusal = 'your sentence holds your contact details (phone), and they must not go to a model. Take them out first'
+  await button(page, 'Save 2 facts').click()
+  await expect(page.locator('main').getByRole('alert')).toContainText('Your sentence holds your contact details (phone)')
+  await expect(field(page, 'Sentence 1')).toHaveValue('030 23125042')
 })

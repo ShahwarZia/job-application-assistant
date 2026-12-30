@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Topic } from '../../app/types'
-import { isSaved, mergeAnswers, nextTopic, shownTopics, topicTitle } from '../../app/utils/interview'
-import { topic } from '../data'
+import { hasNewAnswer, isChanged, isSaved, marksOf, mergeAnswers, mergeSentences, nextTopic, shownTopics, toFacts, toMine, topicTitle } from '../../app/utils/interview'
+import { sentence, topic } from '../data'
 
 /** A topic with these answers, by question. */
 const answered = (answers: Record<string, string>, parts: Partial<Topic> = {}) =>
@@ -58,4 +58,54 @@ test('a topic that is done or gone takes no answer, and only what isn\'t saved i
   const lost = [{ question: 'b', text: 'mine' }]
   expect(mergeAnswers(seen, ['saved', 'mine'], answered({ a: '', b: '' }, { state: 'done' }))).toEqual({ answers: ['', ''], lost })
   expect(mergeAnswers(seen, ['saved', 'mine'], undefined)).toEqual({ answers: [], lost })
+})
+
+const MARK = { words: '30 Minuten', reason: '30 is not in your answers' }
+
+test('a sentence with a mark has no tick, and it gets none if I change the marked words', () => {
+  expect(toMine(sentence('Ich lerne gern.', [1])).taken).toBe(true)
+  const mine = toMine(sentence('Das spart 30 Minuten.', [1], { marks: [MARK] }))
+  expect(marksOf(mine)).toEqual([MARK])
+  mine.text = 'Das spart Zeit.'
+  expect(marksOf(mine)).toEqual([])
+  expect(mine.taken).toBe(false)
+})
+
+test('a mark about the whole sentence goes with the first change', () => {
+  const mine = toMine(sentence('Ich lerne gern.', [], { marks: [{ words: '', reason: 'why' }] }))
+  expect(marksOf(mine)).toHaveLength(1)
+  expect(marksOf({ ...mine, text: 'Ich lerne sehr gern.' })).toEqual([])
+})
+
+test('my changes stay with the sentences that are still there', () => {
+  const [a, b, c] = [sentence('A', [1]), sentence('B', [2]), sentence('C', [2])]
+  const mine = [a, b].map(toMine)
+  mine[1]!.text = 'My B'
+  mine[1]!.taken = false
+  expect(mergeSentences(mine, [b, c]).map(({ text, taken }) => [text, taken])).toEqual([['My B', false], ['C', true]])
+})
+
+test('another text or place is a change, and a tick is none', () => {
+  const mine = toMine(sentence('A', [1]))
+  expect(isChanged({ ...mine, taken: false })).toBe(false)
+  expect(isChanged({ ...mine, text: 'B' })).toBe(true)
+  expect(isChanged({ ...mine, place: { kind: 'education', employer: '' } })).toBe(true)
+})
+
+test('only sentences with a tick and a text become facts, each in one line', () => {
+  const all = [sentence(' A\nB ', [1]), sentence('C', [1]), sentence('  ', [1])].map(toMine)
+  all[1]!.taken = false
+  expect(toFacts(all)).toEqual([{ text: 'A B', place: { kind: 'about_me', employer: '' } }])
+})
+
+test('an answer is new if the AI hasn\'t read it, and after a reload only one that it has asked for', () => {
+  const asked = answered({ a: 'x', b: '' }, { sentences: [sentence('A', [1])] })
+  expect(hasNewAnswer(asked, ['x ', ''], ['x', ''])).toBe(false)
+  expect(hasNewAnswer(asked, ['x', 'y'], ['x', ''])).toBe(true)
+  expect(hasNewAnswer(asked, ['', ''], ['x', ''])).toBe(false) // less is nothing new
+  expect(hasNewAnswer(asked, ['x', 'y'])).toBe(false)
+  asked.questions[1]!.follow_up = true
+  expect(hasNewAnswer(asked, ['x', 'y'])).toBe(true)
+  asked.sentences.push(sentence('B', [2]))
+  expect(hasNewAnswer(asked, ['x', 'y'])).toBe(false)
 })

@@ -2,8 +2,13 @@
 import type { Topic } from '~/types'
 
 /** All topics of the interview, and how far you are with each. */
-defineProps<{ topics: Topic[], open?: string, preparing: boolean, problem?: string }>()
+defineProps<{ topics: Topic[], open?: string, working: string[], preparing: boolean, problem?: string }>()
 defineEmits<{ open: [id: string], prepare: [] }>()
+function note(topic: Topic, isWorking: boolean) {
+  if (topic.state === 'skipped') return 'skipped'
+  if (topic.state === 'done') return ''
+  return isWorking ? 'The AI writes ...' : topic.sentences.length ? 'please check' : ''
+}
 </script>
 
 <template>
@@ -18,7 +23,7 @@ defineEmits<{ open: [id: string], prepare: [] }>()
           </span>
           <span class="min-w-0 wrap-anywhere">
             <span :class="topic.id === open && 'font-bold'">{{ topicTitle(topic).title }}</span><span v-if="topic.state === 'done'" class="sr-only"> (done)</span>
-            <span v-if="topic.state === 'skipped'" class="block text-[15px] text-soft">skipped</span>
+            <span v-if="note(topic, working.includes(topic.id!))" class="block text-[15px] text-soft">{{ note(topic, working.includes(topic.id!)) }}</span>
           </span>
         </button>
       </li>

@@ -1,4 +1,4 @@
-import type { Interview, Topic } from '~/types'
+import type { Interview, NewFact, Topic } from '~/types'
 
 const PAUSE = 1500 // after so long without a key, your answers are saved
 
@@ -17,13 +17,20 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return mine
 }
 
-/** The interview, one topic after the other. Your answers save themselves while you type. */
+/**
+ * The interview, one topic after the other. Your answers save themselves while you type. The AI is
+ * asked only when you click, because a free key allows only some requests a day.
+ */
 export function useInterview() {
   const interview = useState<Interview | null>('interview', () => null) // as it is saved
   const answers = useState<Record<string, string[]>>('interview-answers', () => ({})) // by topic, as they stand in the fields
+  const mine = useState<Record<string, MySentence[]>>('interview-sentences', () => ({})) // with your changes. Only this tab knows them
+  const read = useState<Record<string, string[]>>('interview-read', () => ({})) // the answers that the AI has read for the sentences
   const working = useState<string[]>('interview-working', () => []) // topics that wait for the API, or 'questions'
   const problems = useState<Record<string, string>>('interview-problems', () => ({})) // like `working`
   const tellLost = useLostText()
+  const { facts, load: loadFacts } = useFacts()
+  const { askAgain } = useSetup()
 
   const all = computed(() => interview.value?.topics ?? [])
   const topics = computed(() => shownTopics(all.value))
@@ -32,9 +39,12 @@ export function useInterview() {
 
   /** What is saved now. `seen` is what your fields began with. */
   function keepFields(id: string, seen: Topic | undefined, now: Topic | undefined) {
-    const { answers: mine, lost } = mergeAnswers(seen, answers.value[id], now)
-    answers.value[id] = mine
+    const { answers: merged, lost } = mergeAnswers(seen, answers.value[id], now)
+    answers.value[id] = merged
     for (const { question, text } of lost) tellLost(text, { title: 'Your answer is not saved, because another window has changed this topic', about: question })
+    const before = mine.value[id] ?? []
+    const sentences = mine.value[id] = mergeSentences(before, now?.sentences ?? [])
+    return before.filter(sentence => isChanged(sentence) && !sentences.includes(sentence))
   }
   function take(topic: Topic, seen = find(topic.id!)) {
     keepFields(topic.id!, seen, topic)
@@ -46,7 +56,11 @@ export function useInterview() {
     if (!data) return problemOf(error)
     const before = all.value
     interview.value = data
-    for (const id of new Set([...before, ...data.topics].map(topic => topic.id!))) keepFields(id, before.find(topic => topic.id === id), find(id))
+    for (const id of new Set([...before, ...data.topics].map(topic => topic.id!))) {
+      // After a change of your own answer, a sentence goes too, but the page has said that before.
+      const gone = keepFields(id, before.find(topic => topic.id === id), find(id))
+      for (const { text } of gone) tellLost(text, { title: 'Your sentence is not saved, because another window has changed this topic' })
+    }
     return ''
   }
   /** Answers with the problem, or with '' if it works. What you have typed stays. */
@@ -98,6 +112,52 @@ export function useInterview() {
     return error ? problemOf(error) : load()
   })
 
+  /** Forgets what you have changed in the sentences, because new ones or facts take their place. */
+  function dropSentences(id: string, now?: string[]) {
+    mine.value[id] = []
+    if (now) read.value[id] = now
+    else Reflect.deleteProperty(read.value, id)
+  }
+
+  /** One request to the AI. Its sentences take the place of all old ones. You can go on typing meanwhile. */
+  const write = (id: string) => during(id, async () => {
+    await save()
+    if (problems.value[id]) return problems.value[id]
+    const sent = find(id)?.questions.map(question => question.answer) ?? []
+    const { error } = await api.POST('/interview/topics/{topic_id}/sentences', { params: { path: { topic_id: id } } })
+    if (error) return problemOf(error)
+    return inTurn(() => {
+      dropSentences(id, sent)
+      return loadNow()
+    })
+  })
+
+  /**
+   * Your sentences with a tick become facts. After that the topic is done, and the API deletes your
+   * answers. True if all of them are facts now.
+   */
+  async function approve(id: string): Promise<boolean> {
+    let missing: NewFact[] = []
+    const works = await during(id, () => inTurn(async () => {
+      const chosen = toFacts(mine.value[id] ?? [])
+      const { error } = await api.POST('/interview/topics/{topic_id}/approve', { params: { path: { topic_id: id } }, body: { facts: chosen } })
+      if (error) {
+        // It can be done already: by another window, or by your first click if its answer has got lost.
+        const { data } = await api.GET('/interview')
+        if (data?.topics.find(topic => topic.id === id)?.state !== 'done') return problemOf(error)
+      }
+      dropSentences(id)
+      Reflect.deleteProperty(answers.value, id)
+      const [problem] = await Promise.all([loadFacts(), loadNow(), askAgain()]) // the first facts end the first start
+      if (!error) return ''
+      if (problem) return problem
+      missing = chosen.filter(({ text }) => !facts.value?.some(fact => fact.text === text))
+      for (const { text } of missing) tellLost(text, { title: 'Your sentence is not saved, because another window has finished this topic' })
+      return ''
+    }))
+    return works && !missing.length
+  }
+
   /** Skips a topic, or brings it back, also one that is done. Your answers stay. */
   const skip = (id: string, skipped: boolean) => during(id, async () => {
     await save()
@@ -128,5 +188,5 @@ export function useInterview() {
     })
   }
 
-  return { interview, topics, answers, working, problems, load, save, type, prepare, skip, keepSaved }
+  return { interview, topics, answers, mine, read, working, problems, load, save, type, prepare, write, approve, skip, keepSaved }
 }

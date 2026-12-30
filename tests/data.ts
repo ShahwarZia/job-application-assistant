@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Career, Contact, DraftProfile, NewFact, Profile, SavedFact, Topic } from '../app/types'
+import type { Career, Contact, DraftProfile, NewFact, Profile, SavedFact, Sentence, Topic } from '../app/types'
 
 /** The fictional person of the demo. */
 export const ERIKA: Contact = { name: 'Erika Mustermann', street: 'Musterweg 12', city: '10115 Berlin', email: 'erika.mustermann@example.com', phone: '030 23125042' }
@@ -65,13 +65,19 @@ export const topic = (id: string, questions: string[], parts: Partial<Topic> = {
   id, kind: 'about_me', questions: questions.map(text => ({ text, answer: '', follow_up: false })), sentences: [], asked_back: false, state: 'open', ...parts,
 })
 
+/** A sentence of the AI from the answers with these numbers. */
+export const sentence = (text: string, questions: number[], parts: Partial<Sentence> = {}): Sentence =>
+  ({ text, questions, place: { kind: 'about_me', employer: '' }, marks: [], ...parts })
+
 /**
  * The interview as the API keeps it. Change `topics`, as another window would do it. `prepared` are
  * the topics after "Prepare my questions", `asked` how often the page has asked for that, and `saves`
  * what it has saved. Like the real API, it only counts the answers and never compares the questions.
+ * `written` is what the AI makes of the answers, `more` what it asks back, and `writes` how often it
+ * was asked. `approved` holds the facts of each topic. With `getsLost`, an approval works, but its answer doesn't come.
  */
 export async function answerInterview(page: Page, topics: Topic[], prepared: Topic[] = topics) {
-  const server = { topics, prepared, asked: 0, refusal: '', isDown: false, saves: [] as string[][], before: undefined as (() => Promise<unknown>) | undefined }
+  const server = { topics, prepared, asked: 0, refusal: '', isDown: false, saves: [] as string[][], written: [] as Sentence[], more: [] as string[], writes: 0, approved: [] as NewFact[][], getsLost: false, before: undefined as (() => Promise<unknown>) | undefined }
   await page.route('**/api/interview{,/**}', async (route) => {
     const [, , , , id, what] = new URL(route.request().url()).pathname.split('/')
     const refuse = (detail: string) => route.fulfill({ status: 409, json: { detail } })
@@ -97,9 +103,24 @@ export async function answerInterview(page: Page, topics: Topic[], prepared: Top
       if (old.state === 'done') return refuse('this topic is done, bring it back to add something')
       if (sent.answers.length !== old.questions.length) return refuse('this topic has other questions now, load it again')
       now = { ...old, questions: old.questions.map((question, i) => ({ ...question, answer: sent.answers[i].trim() })) }
+      const isSame = (number: number) => old.questions[number - 1]!.answer === now.questions[number - 1]!.answer
+      now.sentences = old.sentences.filter(sentence => sentence.questions.every(isSame))
+    }
+    if (what === 'sentences') {
+      server.writes++
+      if (server.refusal) return refuse(server.refusal)
+      now = { ...old, sentences: server.written, questions: [...old.questions, ...server.more.map(text => ({ text, answer: '', follow_up: true }))] }
+      server.more = []
+    }
+    if (what === 'approve') {
+      if (old.state === 'done') return refuse('this topic is done, bring it back to add something')
+      if (server.refusal) return refuse(server.refusal)
+      server.approved.push(sent.facts)
+      now = { ...old, state: 'done', sentences: [], questions: old.questions.filter(question => !question.follow_up).map(question => ({ ...question, answer: '' })) }
     }
     server.topics = server.topics.map(one => one === old ? now : one)
-    return route.fulfill({ json: now })
+    if (what === 'approve' && server.getsLost) return route.abort()
+    return route.fulfill({ json: what === 'approve' ? { ids: [] } : now })
   })
   return server
 }

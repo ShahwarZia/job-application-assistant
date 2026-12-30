@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { Letter } from '../app/types'
+import type { Letter, Topic } from '../app/types'
 import { cards, column, head } from './board'
 import { CAREER, drag, ERIKA, PROFILE } from './data'
 
@@ -115,6 +115,31 @@ test('my answer in the interview is still there after a reload, and a skipped to
   await page.goBack()
   await page.getByRole('button', { name: 'Bring it back' }).click()
   await expect(field).toHaveValue(before)
+})
+
+test('the sentences of the interview become facts, but not the one with a mark', async ({ page, request }) => {
+  const facts = async () => (await (await request.get('/api/facts')).json()) as { id: string, text: string }[]
+  // Open and answered, also if an earlier run has finished it already.
+  const { topics } = await (await request.get('/api/interview')).json() as { topics: Topic[] }
+  const topic = `/api/interview/topics/${topics.find(one => one.station?.kind === 'work')!.id}`
+  await request.post(`${topic}/skip`, { data: { skipped: false } })
+  await request.put(`${topic}/answers`, { data: { answers: ['', ''] } }) // the sentences of an earlier run go with their answers
+  await request.put(`${topic}/answers`, { data: { answers: ['before they had paper and an excel list, now everybody sees all appointments at once', 'first week we programmed together, then small tasks and i looked at the code every day'] } })
+  const before = await facts()
+  await page.goto('/data/interview')
+  await page.getByRole('list', { name: 'Topics' }).getByRole('button', { name: 'Muster Praxissoftware GmbH' }).click()
+  await page.getByRole('button', { name: 'Make sentences' }).click()
+  const sentences = page.getByRole('list', { name: 'Sentences' }).getByRole('listitem')
+  await expect(sentences).toHaveCount(3)
+  await expect(sentences.filter({ hasText: 'Is it true?' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Save 2 facts' }).click()
+  await expect(page.getByRole('region', { name: /^Notifications/ })).toContainText('2 facts saved')
+  await page.locator('main').getByRole('link', { name: 'My data' }).click()
+  const now = await facts()
+  expect(now).toHaveLength(before.length + 2)
+  expect(now.map(fact => fact.text).join()).not.toContain('30 Minuten')
+  // The other tests need her facts as they were.
+  for (const { id } of now.filter(fact => !before.some(old => old.id === fact.id))) await request.delete(`/api/facts/${id}`)
 })
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {

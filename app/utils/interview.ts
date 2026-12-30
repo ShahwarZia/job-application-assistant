@@ -1,4 +1,5 @@
-import type { Topic } from '~/types'
+import type { NewFact, Place, Sentence, Topic } from '~/types'
+import { placeKey } from './facts'
 
 /** The heading of a topic, and what stands below it. */
 export function topicTitle({ kind, station, gap }: Topic): { title: string, note: string } {
@@ -48,3 +49,42 @@ export function mergeAnswers(seen: Topic | undefined, typed: string[] | undefine
   })
   return { answers, lost }
 }
+
+/**
+ * A sentence of the AI while you check it. `first` is its text as the AI has written it, so your
+ * changes find their sentence again. `place` is yours too, and `firstPlace` the one of the AI.
+ */
+export interface MySentence {
+  first: string
+  firstPlace: Place
+  text: string
+  place: Place
+  taken: boolean // it has a tick, so it becomes a fact
+  questions: number[] // whose answers it comes from. The first one is 1
+  marks: Sentence['marks']
+}
+
+/** With a mark, it has no tick: something that you have never said must not become a fact by a quick click. */
+export const toMine = ({ text, place, questions, marks }: Sentence): MySentence =>
+  ({ first: text, firstPlace: place, text, place, taken: !marks.length, questions, marks })
+
+/** Your changes stay with each sentence that is still there. The API deletes those whose answer has changed. */
+export const mergeSentences = (mine: MySentence[], now: Sentence[]) => now.map(sentence => mine.find(one => one.first === sentence.text) ?? toMine(sentence))
+
+export const isChanged = ({ text, first, place, firstPlace }: MySentence) => text !== first || placeKey(place) !== placeKey(firstPlace)
+
+/** A mark counts as long as its words are there. Without words, it is about the whole sentence. */
+export const marksOf = ({ text, first, marks }: MySentence) => marks.filter(({ words }) => words ? text.includes(words) : text === first)
+
+/** What "Save" sends. In one line, as the API keeps a fact. */
+export const toFacts = (sentences: MySentence[]): NewFact[] => sentences.map(({ taken, text, place }) => ({ taken, text: text.replace(/\s+/g, ' ').trim(), place }))
+  .filter(({ taken, text }) => taken && text).map(({ text, place }) => ({ text, place }))
+
+/**
+ * An answer that the AI hasn't read yet. `read` is what it has read for these sentences. After a
+ * reload nobody knows that, and then only an answer to a question that it has asked back counts.
+ */
+export const hasNewAnswer = (topic: Topic, typed: string[], read?: string[]) => topic.questions.some(({ follow_up: isMore }, i) => {
+  const answer = typed[i]?.trim()
+  return Boolean(answer) && (read ? answer !== read[i] : isMore && !topic.sentences.some(sentence => sentence.questions.includes(i + 1)))
+})
