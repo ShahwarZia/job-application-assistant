@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { answerSetup, ERIKA } from './setup'
+import { ERIKA } from './data'
+import { answerSetup } from './setup'
 
 test('a new user types name and address, and goes on with the CV', async ({ page }) => {
   const setup = await answerSetup(page, { contact: 'missing', profile: 'missing', me: 'missing' })

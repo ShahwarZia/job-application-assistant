@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Letter } from '../app/types'
 import { cards, column, head } from './board'
-import { ERIKA } from './setup'
+import { CAREER, ERIKA, PROFILE } from './data'
 
 // These tests change the demo. So they run one after the other, and each one starts anew.
 test.beforeEach(async ({ request }) => {
   const setup = await (await request.get('/api/setup')).json()
   expect(setup.demo, 'only the demo may lose its letters').toBe(true)
   for (const { run_id } of await (await request.get('/api/letters')).json()) await request.delete(`/api/letters/${run_id}`)
-  await request.put('/api/contact', { data: ERIKA })
+  for (const [path, data] of [['contact', ERIKA], ['profile', PROFILE], ['career', CAREER]] as const) await request.put(`/api/${path}`, { data })
   await request.post('/api/jobs/search', { data: {} }) // the words of the profile
   for (const { ref } of (await (await request.get('/api/jobs')).json()).jobs) await request.post('/api/jobs/hidden', { data: { ref, hidden: false } })
 })
@@ -37,15 +37,20 @@ test('my new address is saved, also after a reload', async ({ page }) => {
   await expect(page.getByLabel('First and last name')).toHaveValue('Erika Mustermann')
 })
 
-test('the app hides what it knows of my CV, and the AI answers to the rest', async ({ page }) => {
+test('the app hides what it knows of my CV, and saves what I take from the rest', async ({ page, request }) => {
   await page.goto('/data/cv')
   const text = 'Erika Musterman 🎨\nMusterweg 12, 10115 Berlin\nerika.mustermann@example.com | 030 23125042\n\n2021 – 2026 Softwareentwicklerin, Vue 3 und TypeScript\n'
   await page.locator('input[type=file]').setInputFiles({ name: 'cv.md', mimeType: 'text/markdown', buffer: Buffer.from(text) })
   await expect(page.getByRole('button', { name: /^Hidden:/ })).toHaveText(['Erika', 'Musterman', 'Musterweg 12', '10115 Berlin', 'erika.mustermann@example.com', '030 23125042'])
-  const request = page.waitForRequest('**/api/profile/draft')
+  const sent = page.waitForRequest('**/api/profile/draft')
   await page.getByRole('button', { name: 'Send this text to the AI' }).click()
-  expect((await request).postDataJSON().text.trim()).toBe('🎨\n ,  \n  |  \n\n2021 – 2026 Softwareentwicklerin, Vue 3 und TypeScript')
+  expect((await sent).postDataJSON().text.trim()).toBe('🎨\n ,  \n  |  \n\n2021 – 2026 Softwareentwicklerin, Vue 3 und TypeScript')
   await expect(page.getByRole('heading', { name: 'What the AI has found' })).toBeVisible()
+  await page.getByRole('region', { name: 'Skills' }).getByText('Git').click() // not in the new CV
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'My data', level: 1 })).toBeVisible()
+  const profile = await (await request.get('/api/profile')).json()
+  expect(profile).toEqual({ ...PROFILE, skills: PROFILE.skills.filter(skill => skill !== 'Git') })
 })
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
