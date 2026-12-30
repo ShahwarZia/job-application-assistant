@@ -22,6 +22,9 @@ export function nextTopic(topics: Topic[], id?: string): Topic | undefined {
   return [...topics.slice(at + 1), ...topics.slice(0, at + 1)].find(topic => topic.state === 'open' && topic.id !== id)
 }
 
+/** The button on My data that leads to the interview. */
+export const wayToInterview = (topics: Topic[]) => !topics.length ? 'Start the interview' : nextTopic(topics) ? 'Go on with the interview' : 'Open the interview'
+
 /** The API saves an answer without the spaces around it, so they are no change. */
 export const isSaved = (topic: Topic, typed?: string[]) => !typed || topic.questions.every(({ answer }, i) => answer === typed[i]?.trim())
 

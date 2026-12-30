@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Topic } from '../../app/types'
-import { hasNewAnswer, isChanged, isSaved, marksOf, mergeAnswers, mergeSentences, nextTopic, shownTopics, toFacts, toMine, topicTitle } from '../../app/utils/interview'
+import { hasNewAnswer, isChanged, isSaved, marksOf, mergeAnswers, mergeSentences, nextTopic, shownTopics, toFacts, toMine, topicTitle, wayToInterview } from '../../app/utils/interview'
 import { sentence, topic } from '../data'
 
 /** A topic with these answers, by question. */
@@ -108,4 +108,10 @@ test('an answer is new if the AI hasn\'t read it, and after a reload only one th
   expect(hasNewAnswer(asked, ['x', 'y'])).toBe(true)
   asked.sentences.push(sentence('B', [2]))
   expect(hasNewAnswer(asked, ['x', 'y'])).toBe(false)
+})
+
+test('the way to the interview says how far I am', () => {
+  expect(wayToInterview([])).toBe('Start the interview')
+  expect(wayToInterview([topic('a', ['A?'], { state: 'done' }), topic('b', ['B?'])])).toBe('Go on with the interview')
+  expect(wayToInterview([topic('a', ['A?'], { state: 'done' }), topic('b', ['B?'], { state: 'skipped' })])).toBe('Open the interview')
 })

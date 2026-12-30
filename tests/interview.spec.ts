@@ -43,6 +43,7 @@ test('the questions come only after my click, and the first topic opens', async 
 test('without a career, the way goes to my CV', async ({ page }) => {
   await openInterview(page, [], { career: null })
   await expect(page.getByRole('link', { name: 'First your CV' })).toHaveAttribute('href', '/data/cv')
+  await expect(page.getByText('The app has no jobs and projects from your CV yet.')).toBeVisible() // I have read one already
   await expect(button(page, 'Prepare my questions')).toHaveCount(0)
 })
 
@@ -199,7 +200,7 @@ test('I can skip each topic without a reason, and bring it back with its answers
   await expect(heading(page, 'Since 07/2026')).toBeVisible()
   await button(page, 'Skip this topic').click()
   await expect(heading(page, 'That\'s all')).toBeVisible()
-  await expect(page.getByText('You have no facts for your letters.')).toBeVisible()
+  await expect(page.getByText('You have no fact yet')).toBeVisible()
   expect(server.topics.map(one => one.state)).toEqual(['skipped', 'skipped', 'skipped'])
 
   await openTopic(page, isMobile, /About you/)

@@ -76,6 +76,7 @@ const H1 = 'font-display text-[44px]/[0.94] font-extrabold tracking-[-0.01em] ou
   <PageBody v-else-if="!topics.length">
     <PageTitle class="-ml-0.5">Interview</PageTitle>
     <p class="mt-6.5 max-w-140 text-lg">The AI asks you about your jobs, your projects and the times in between. You answer in your own words, in any language, and skip what you like. Then it writes German sentences from your answers, and you decide which ones are true. Only these can stand in your letters.</p>
+    <p v-if="interview && !career && setup.profile === 'ok'" class="mt-5 max-w-140 text-lg font-bold">The app has no jobs and projects from your CV yet. Read it again, and choose them.</p>
     <p v-if="failed || problems.questions" role="alert" class="mt-5 font-bold">{{ failed || problems.questions }}</p>
     <div class="mt-7 flex flex-wrap gap-2.5">
       <UButton v-if="!interview" @click="loadAll">Try again</UButton>
@@ -117,8 +118,15 @@ const H1 = 'font-display text-[44px]/[0.94] font-extrabold tracking-[-0.01em] ou
       </template>
       <template v-else>
         <h1 ref="title" tabindex="-1" :class="H1">That's all</h1>
-        <p class="mt-5 max-w-140 text-lg">You have {{ facts?.length === 1 ? '1 fact' : `${facts?.length || 'no'} facts` }} for your letters. After a new CV, there can be new questions.</p>
-        <div class="mt-7 flex flex-wrap gap-2.5"><UButton to="/">See the jobs</UButton><UButton to="/data/facts" color="neutral" variant="outline">My facts</UButton></div>
+        <!-- Without a fact, Home would only send you back to this page. -->
+        <template v-if="facts && !facts.length">
+          <p class="mt-5 max-w-140 text-lg">You have no fact yet, and without one the app can't write a letter. Bring a topic back from the list, or write a fact yourself.</p>
+          <UButton to="/data/facts" class="mt-7">Write a fact</UButton>
+        </template>
+        <template v-else>
+          <p class="mt-5 max-w-140 text-lg"><template v-if="facts">You have {{ facts.length }} {{ facts.length === 1 ? 'fact' : 'facts' }} for your letters. </template>After a new CV, there can be new questions.</p>
+          <div class="mt-7 flex flex-wrap gap-2.5"><UButton to="/">See the jobs</UButton><UButton to="/data/facts" color="neutral" variant="outline">My facts</UButton></div>
+        </template>
       </template>
     </section>
     <aside class="bg-writing px-4 pt-3 pb-6 max-desk:hidden desk:col-start-2 desk:row-start-1 desk:overflow-y-auto desk:px-6.5 desk:pt-12">

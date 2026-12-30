@@ -16,6 +16,9 @@ const title = computed(() => current.value ? 'Three steps, then your first jobs'
 
 /** What is wrong with the open step. */
 const problem = computed(() => states.value[current.value - 1] === 'broken' ? 'broken' : 'missing')
+
+const { topics, load } = useInterview()
+watch(current, (step) => { if (step === 3) load() }, { immediate: true }) // you can have answered some questions already
 </script>
 
 <template>
@@ -69,7 +72,9 @@ const problem = computed(() => states.value[current.value - 1] === 'broken' ? 'b
             </div>
           </div>
         </template>
-        This page comes later. Until then, the terminal says what is {{ problem }}.
+        <template v-if="problem === 'broken'">Your me.toml is broken. The terminal says why.</template>
+        <!-- Short, because the button is as narrow as its step. -->
+        <UButton v-else to="/data/interview" block>{{ topics.length ? 'Go on' : 'Start the interview' }}</UButton>
       </SetupStep>
       <SetupStep
         title="First jobs" what="The app searches by itself"
