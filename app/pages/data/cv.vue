@@ -82,7 +82,7 @@ useEventListener(document, ['dragover', 'drop'], event => event.preventDefault()
       <button v-if="step !== 'file'" type="button" class="min-h-11 cursor-pointer text-soft underline underline-offset-4 hover:text-primary desk:mt-5" :disabled="Boolean(waiting)" @click="drop">Take another file</button>
     </aside>
     <!-- The key: a new step begins at its top. -->
-    <section :key="step" class="flex-1 px-4 pb-8 desk:col-start-1 desk:overflow-y-auto desk:px-5.5">
+    <section :key="step" class="flex-1 px-4 pb-8 desk:col-start-1 desk:row-span-2 desk:row-start-2 desk:overflow-y-auto desk:px-5.5">
       <label
         v-if="step === 'file'" class="grid min-h-80 cursor-pointer place-items-center px-6 py-12 text-center has-focus-visible:outline-2 has-focus-visible:outline-primary"
         :class="over ? 'bg-paper-typing' : 'bg-paper'" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="take($event.dataTransfer?.files)"
