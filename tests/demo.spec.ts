@@ -98,6 +98,25 @@ test('I add a fact, give it another place and delete it, and my other facts stay
   expect(await facts()).toEqual(before)
 })
 
+test('my answer in the interview is still there after a reload, and a skipped topic comes back', async ({ page }) => {
+  await page.goto('/data/interview')
+  await page.getByRole('list', { name: 'Topics' }).getByRole('button', { name: 'Rezepte-App' }).click()
+  await expect(page.getByRole('heading', { name: 'Rezepte-App', level: 1 })).toBeVisible()
+  const field = page.getByRole('textbox').first()
+  const before = await field.inputValue()
+  const saved = page.waitForResponse('**/answers')
+  await field.fill('for my family, and for friends')
+  expect((await saved).status()).toBe(200)
+  await page.reload()
+  await expect(field).toHaveValue('for my family, and for friends')
+  await field.fill(before)
+  await page.getByRole('button', { name: 'Skip this topic' }).click()
+  await expect(page.getByRole('heading', { name: 'Your skills', level: 1 })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('button', { name: 'Bring it back' }).click()
+  await expect(field).toHaveValue(before)
+})
+
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
   await page.goto('/')
   await expect(head(page, 'Found')).toHaveAttribute('aria-expanded', 'true')

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { Career, Contact, DraftProfile, NewFact, Profile, SavedFact } from '../app/types'
+import type { Career, Contact, DraftProfile, NewFact, Profile, SavedFact, Topic } from '../app/types'
 
 /** The fictional person of the demo. */
 export const ERIKA: Contact = { name: 'Erika Mustermann', street: 'Musterweg 12', city: '10115 Berlin', email: 'erika.mustermann@example.com', phone: '030 23125042' }
@@ -57,6 +57,49 @@ export async function answerFacts(page: Page, facts: SavedFact[], career: Career
     const saved = { id: id ?? 'F20', text: text.split(/\s+/).filter(Boolean).join(' '), place }
     server.facts = id ? server.facts.map(fact => fact.id === id ? saved : fact) : [...server.facts, saved]
     return route.fulfill({ json: saved })
+  })
+  return server
+}
+
+export const topic = (id: string, questions: string[], parts: Partial<Topic> = {}): Topic => ({
+  id, kind: 'about_me', questions: questions.map(text => ({ text, answer: '', follow_up: false })), sentences: [], asked_back: false, state: 'open', ...parts,
+})
+
+/**
+ * The interview as the API keeps it. Change `topics`, as another window would do it. `prepared` are
+ * the topics after "Prepare my questions", `asked` how often the page has asked for that, and `saves`
+ * what it has saved. Like the real API, it only counts the answers and never compares the questions.
+ */
+export async function answerInterview(page: Page, topics: Topic[], prepared: Topic[] = topics) {
+  const server = { topics, prepared, asked: 0, refusal: '', isDown: false, saves: [] as string[][], before: undefined as (() => Promise<unknown>) | undefined }
+  await page.route('**/api/interview{,/**}', async (route) => {
+    const [, , , , id, what] = new URL(route.request().url()).pathname.split('/')
+    const refuse = (detail: string) => route.fulfill({ status: 409, json: { detail } })
+    if (server.isDown) return route.abort()
+    if (route.request().method() === 'GET') return route.fulfill({ json: { topics: server.topics } })
+    await server.before?.()
+    if (!id) {
+      server.asked++
+      if (server.refusal) return refuse(server.refusal)
+      server.topics = server.prepared
+      return route.fulfill({ json: { topics: server.topics } })
+    }
+    const old = server.topics.find(one => one.id === id)!
+    const sent = route.request().postDataJSON()
+    let now = old
+    if (what === 'skip') {
+      if (sent.skipped && old.state === 'done') return refuse('this topic is done, bring it back to add something')
+      now = { ...old, state: sent.skipped ? 'skipped' : 'open' }
+    }
+    if (what === 'answers') {
+      server.saves.push(sent.answers)
+      if (server.refusal) return refuse(server.refusal)
+      if (old.state === 'done') return refuse('this topic is done, bring it back to add something')
+      if (sent.answers.length !== old.questions.length) return refuse('this topic has other questions now, load it again')
+      now = { ...old, questions: old.questions.map((question, i) => ({ ...question, answer: sent.answers[i].trim() })) }
+    }
+    server.topics = server.topics.map(one => one === old ? now : one)
+    return route.fulfill({ json: now })
   })
   return server
 }

@@ -49,5 +49,5 @@ export function useFacts() {
   /** Only here, because the API doesn't have it any more. */
   function forget(id: string) { facts.value = facts.value?.filter(fact => fact.id !== id) ?? null }
 
-  return { facts, places, load, add, change, remove, forget }
+  return { facts, career, places, load, add, change, remove, forget }
 }

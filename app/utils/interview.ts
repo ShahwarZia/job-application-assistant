@@ -1,0 +1,50 @@
+import type { Topic } from '~/types'
+
+/** The heading of a topic, and what stands below it. */
+export function topicTitle({ kind, station, gap }: Topic): { title: string, note: string } {
+  if (kind === 'station' && station) {
+    // An employer says more than the job title, but a CV sometimes names none.
+    const names = station.kind === 'work' && station.place ? [station.place, station.title] : [station.title, station.place]
+    return { title: names[0]!, note: [names[1], station.time].filter(Boolean).join(', ') }
+  }
+  if (kind === 'gap' && gap) return { title: gap.end ? `${gap.start} to ${gap.end}` : `Since ${gap.start}`, note: 'Your CV says nothing about this time. You don\'t have to explain it.' }
+  if (kind === 'skills') return { title: 'Your skills', note: 'Only from your list of skills. Where did you use them?' }
+  return { title: 'About you', note: 'For the first lines of your letters.' }
+}
+
+/** Your facts can say all of a station already. Then the AI has no question, and there is nothing to show. */
+export const shownTopics = (topics: Topic[]) => topics.filter(topic => topic.questions.length || topic.sentences.length)
+
+/** The next one that needs you, after the one that you are done with. At the end it starts again at the top. */
+export function nextTopic(topics: Topic[], id?: string): Topic | undefined {
+  const at = topics.findIndex(topic => topic.id === id)
+  return [...topics.slice(at + 1), ...topics.slice(0, at + 1)].find(topic => topic.state === 'open' && topic.id !== id)
+}
+
+/** The API saves an answer without the spaces around it, so they are no change. */
+export const isSaved = (topic: Topic, typed?: string[]) => !typed || topic.questions.every(({ answer }, i) => answer === typed[i]?.trim())
+
+/**
+ * Your fields when a topic comes from the API, because another window can have changed it.
+ *
+ * `seen` is the topic as it was when you began to type, `typed` what stands in your fields, and `now`
+ * what is saved. It compares the text of the questions: the API only counts the answers, so after a
+ * new CV it would take yours for other questions.
+ *
+ * What only one window has changed counts. If both have changed the same answer, the saved one stays
+ * and yours is in `lost`.
+ */
+export function mergeAnswers(seen: Topic | undefined, typed: string[] | undefined, now: Topic | undefined) {
+  const answers = now?.questions.map(question => question.answer) ?? []
+  const lost: { question: string, text: string }[] = []
+  seen?.questions.forEach((before, i) => {
+    const text = typed?.[i] ?? before.answer
+    const mine = text.trim()
+    // A topic that is done takes no answer any more.
+    const at = now && now.state !== 'done' ? now.questions.findIndex(question => question.text === before.text) : -1
+    const isMine = mine !== before.answer
+    if (at >= 0 && (answers[at] === mine || (isMine && answers[at] === before.answer))) answers[at] = text // with the space that you have just typed
+    else if (isMine && mine) lost.push({ question: before.text, text: mine })
+  })
+  return { answers, lost }
+}
