@@ -2,7 +2,7 @@
 
 The web page for the API of `cover-letter-agent`: a Nuxt app that shows jobs for my profile and the cover letters for my review. The API is in Python and in its own repo. `uvx` loads it from GitHub, so nobody needs a clone.
 
-Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. On Jobs, I search with my own words and see all found jobs, with one ad beside them. I review, change, send back and approve a letter on its own page, and Letters lists all of them. On My data, I sort my skills and change my search, my address and my CV. The interview has no page yet, so step 3 of the first start sends me to the terminal.
+Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. On Jobs, I search with my own words and see all found jobs, with one ad beside them. I review, change, send back and approve a letter on its own page, and Letters lists all of them. On My data, I sort my skills and change my search, my address and my CV. The interview asks me about my career and makes facts of my answers, and on My facts I change them. Each step of the first start leads to its page.
 
 ## Commands
 
@@ -43,7 +43,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 ## Home and its data
 
-- The data is there once for the whole app, in composables with `useState`. Only composables ask the API: `useSetup()`, `useFoundJobs()`, `useLetters()`, `useMyData()` and `useCv()`. A component never does, or the same question goes out several times and the answers can be different. The one exception is the form in `data/contact.vue`, because nobody else needs what is typed there.
+- The data is there once for the whole app, in composables with `useState`. Only composables ask the API: `useSetup()`, `useFoundJobs()`, `useLetters()`, `useMyData()`, `useCv()`, `useFacts()` and `useInterview()`. A component never does, or the same question goes out several times and the answers can be different. The one exception is the form in `data/contact.vue`, because nobody else needs what is typed there.
 - `useWatchedLetters()` keeps the letters up to date, and only the layout calls it. It asks every 2 seconds, but only while a letter is written, and only for that one. The list loads again when the tab gets visible, because another tab or the terminal can change a letter.
 - The API draws a page of a PDF and asks the job board for an ad only when it is asked. So load both only for what is on the screen.
 - `utils/columns.ts` has the rules of the board: what lies in which column, in which order, and where the green circle is. `useBoard()` gives them the data.
@@ -72,7 +72,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 ## My data, my address and my CV
 
-- `/data` has the skills, the search and the languages, `/data/contact` the address, and `/data/cv` reads a CV in three steps: choose the file, check what the AI may see, choose what to take.
+- `/data` has the skills, the search and the languages, `/data/contact` the address, and `/data/cv` reads a CV in three steps: choose the file, check what the AI may see, choose what to take. `/data/interview` and `/data/facts` have their own part below.
 - **"Save" and no saving by itself** on My data, because a half typed city would change the search. My changes stay while I look at another page. A reload of the tab drops them.
 - `useMyData()` has the saved profile and my changes on top of it. `save()` loads the profile first and sends only my changed fields with it, so what another window has saved stays. If both have changed the same field, mine wins.
 - **The order of the skills** is the order of the badges on Home and Jobs. The API sorts `skill_hits` only during a search, so `sortSkills()` does it again here, and a removed skill is gone at once. Without a profile, the order of the API stays.
@@ -89,6 +89,29 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - A save here drops my unsaved changes on My data, or they would overwrite the new CV. The page says so above "Save".
 - The profile and the career are two files and two requests. If the second one fails, "Save" again is safe, because the same choices twice change nothing.
 
+## The interview and my facts
+
+- A letter says only what is a fact. The interview makes facts of my answers, and on My facts I correct, delete or add one by hand. Both write into `me.toml`, where my address is too.
+- **The way of a topic:** I answer the questions, the AI makes sentences of the answers, I check them, and those with a tick become facts. The topic after it opens by itself, but only if I am still there (`goOn()`).
+- **The AI is asked only when I click**, because a free key allows only about 20 requests a day. "Prepare my questions", "Make sentences" and "Write them again" are at most one request each. I can go on with another topic meanwhile.
+
+| What | Where it is saved |
+|---|---|
+| My answers | in the API, 1.5 seconds after the last key, when the cursor leaves the field, and when I leave the topic, the page or the tab. They are deleted when the topic is done |
+| The sentences of the AI | in the API, until I change an answer that they come from |
+| My ticks and my changes in the sentences | only in the memory of the tab. Another page keeps them, a reload drops them |
+| My facts | in `me.toml`, after "Save" |
+
+- **A sentence with a mark has no tick.** Something that I have never said must not become a fact by a quick click. If I change the marked words, the mark goes, but I set the tick myself.
+- **"Finish without a fact" is never green**, because my answers are deleted after it.
+- Everything can be skipped without a reason, also a gap in my CV. A topic that is skipped or done can come back.
+- The AI can ask back once for each topic. I can ignore that question.
+- **Two windows:** the API compares only how many answers come, and not to which questions. So `save()` loads first, and `mergeAnswers()` puts each answer to its question by the text of the question. If both windows have changed the same answer, the saved one stays, and mine goes into a message that I can copy (`useLostText()`). That message is the only one that holds an answer or a fact.
+- `inTurn()` in `useInterview()` lets only one request that changes the interview run at a time. The two that wait for the AI run outside of it, or nothing would be saved for so long.
+- If an approval gets an error, the topic can be done all the same: the first of two clicks has worked, or its answer got lost. So `approve()` looks for my sentences in my facts before it shows a problem.
+- `useFacts()` puts the answer of a change into the list and doesn't load it again. If another window has deleted a fact, a new list would take away the field that I am typing in.
+- Without a fact, "That's all" has no way to Home. Home would show the first start, and that leads back to the interview.
+
 ## The review of a letter
 
 - `useReview(runId)` has all rules of the page: the fields, the check, "Undo" and my decision. `utils/review.ts` has the parts of it that need no page, with unit tests.
@@ -104,9 +127,9 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 ## Browser tests
 
-- `tests/demo.spec.ts` is the only file that changes the demo. It runs once and not for each project. Before each test, it deletes all letters of the demo, puts the contact, the profile and the career back, searches with the profile and shows all hidden jobs again.
+- `tests/demo.spec.ts` is the only file that changes the demo. It runs once and not for each project. Before each test, it deletes all letters of the demo, puts the contact, the profile and the career back, searches with the profile and shows all hidden jobs again. It doesn't reset the facts and the interview, so a test sets what it needs there itself, and deletes its new facts at the end.
 - All other tests of the board, the jobs, the review and the list give their own answers with `page.route()`, from `tests/answers.ts`. So they don't depend on what lies in the demo. The object that `answerLetters()` or `answerJobs()` returns can be changed during a test, as the API would do it.
-- `tests/data.ts` has the fictional person, and `answerData()` answers for the profile and the career. `answerJobs()` answers that there is no profile, so a test that needs one calls `answerData()` after it: the last route wins.
+- `tests/data.ts` has the fictional person, and `answerData()` answers for the profile and the career, `answerFacts()` for the facts and the career, and `answerInterview()` for the interview, with the same rules as the API. `answerJobs()` answers that there is no profile, so a test that needs one calls `answerData()` after it: the last route wins.
 - `dragTo()` lets go at once, and then SortableJS puts the word in the wrong place. So the tests use `drag()`. For a finger, `mydata.spec.ts` sends touch events, and that works only in Chromium.
 - `tests/board.ts` finds the columns and cards, on the desktop and on a phone.
 - If a test needs the time to pass, it moves the clock with `page.clock` and doesn't wait. Only the demo really needs its seconds for a letter.
@@ -154,3 +177,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - "Hide it from the AI" needs `@mousedown.prevent`, or the press takes the mark away before the click. On a phone the button stands above the lower bar, because the phone puts its own menu next to the mark.
 - A file that is dropped beside the field: the browser opens it and leaves the page, and the text is lost. So `data/cv.vue` stops that for the whole page.
 - 409 from `/api/profile` or `/api/career` means that there is no good file. Any other error must not look like that, or a save would replace my data with only the new entries.
+- Vue drops an event of a component that isn't on the page any more. A fact that is deleted or gets another place is gone before its answer comes. So `done` in `data/Fact.vue` is a function and no event.
+- The open topic is always in the URL (`?topic=`). Without it, the page would jump to the next topic as soon as this one is done.
+- The text of a message is on the page twice for a moment, once for screen readers. So the tests look for it in the region "Notifications".
+- The tick of a sentence is a pencil in front of an invisible checkbox. So the tests click its label, and `check()` would wait forever.
