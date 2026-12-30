@@ -106,12 +106,14 @@ export async function answerLetters(page: Page, letters: Letter[]) {
 
 /**
  * Answers all questions about jobs. `searches` counts how often the page has searched, and `sent`
- * holds what it has sent. A search finds the jobs in `jobs`, whatever its words are.
+ * holds what it has sent. A search finds the jobs in `jobs`, whatever its words are. There is no
+ * profile, so the skills stay in the order of the API. `answerData()` after it gives one.
  */
 export async function answerJobs(page: Page, jobs: FoundJob[], searchedAt: string | null = new Date().toISOString()) {
   const profile: UsedSearch = { search_terms: ['Frontend Entwickler'], where: 'Berlin', radius_km: 25, is_own: false }
   const server = { jobs, searchedAt, search: searchedAt ? profile : null, more: 0, searches: 0, sent: [] as NewSearch[], isDown: false, adText: 'Der Titel\nWir arbeiten mit Vue 3.', sentence: '' }
   const list = () => ({ searched_at: server.searchedAt, search: server.search, counts: { searches: 1, failed_searches: 0, found: 1, read: 1, failed: 0, gone: 0, not_read: 0, more_on_board: server.more }, jobs: server.searchedAt ? server.jobs : [] })
+  await page.route('**/api/profile', route => route.fulfill({ status: 409, json: { detail: 'there is no profile yet' } }))
   await page.route('**/api/jobs{,/*}', (route) => {
     const path = new URL(route.request().url()).pathname.slice('/api/jobs'.length)
     if (path === '/search') {

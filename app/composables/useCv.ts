@@ -1,4 +1,4 @@
-import type { CvPiece, DraftProfile } from '~/types'
+import type { Career, CvPiece, DraftProfile } from '~/types'
 
 /**
  * A new CV on its way into your profile. The text lies only in the memory of this tab: never in
@@ -9,11 +9,13 @@ export function useCv() {
   const pieces = useState<CvPiece[] | null>('cv-text', () => null)
   const draft = useState<DraftProfile | null>('cv-draft', () => null) // the answer of the AI
   const choices = useState<Choice[]>('cv-choices', () => [])
-  const saved = useState<SavedData>('cv-saved', () => ({ profile: null, career: null }))
+  const savedCareer = useState<Career | null>('saved-career', () => null)
   const typedCity = useState('cv-city', () => '') // only if the app knows none
   const waiting = useState<'' | 'file' | 'ai' | 'save'>('cv-waiting', () => '')
   const problem = useState('cv-problem', () => '')
-  const { setup, askAgain } = useSetup()
+  const { askAgain } = useSetup()
+  const { saved: savedProfile, setSaved, loadProfile } = useMyData()
+  const saved = computed<SavedData>(() => ({ profile: savedProfile.value, career: savedCareer.value }))
 
   /** Your data as it is after "Save". */
   const lists = computed(() => afterChoices(saved.value, choices.value))
@@ -33,11 +35,11 @@ export function useCv() {
   /** Your files as they are now. My data or another window can change them while you choose. */
   async function loadSaved(): Promise<string> {
     await askAgain()
-    const [profile, career] = await Promise.all([setup.value?.profile === 'missing' ? undefined : api.GET('/profile'), api.GET('/career')])
-    if (profile?.error) return problemOf(profile.error)
+    const [unknown, career] = await Promise.all([loadProfile(), api.GET('/career')])
+    if (unknown) return unknown
     // 409: there is none yet. Any other error must not look like that, or a save would replace your career.
     if (career.error && career.response.status !== 409) return problemOf(career.error)
-    saved.value = { profile: profile?.data ?? null, career: career.data ?? null }
+    savedCareer.value = career.data ?? null
     return ''
   }
 
@@ -72,8 +74,9 @@ export function useCv() {
       const unknown = await loadSaved()
       if (unknown || !draft.value || whyNot.value) return unknown // the page shows `whyNot` itself
       const { stations, ...entries } = lists.value
-      const { error } = await api.PUT('/profile', { body: { ...(saved.value.profile ?? draft.value.profile), ...entries, city: city.value } })
-      if (error) return problemOf(error)
+      const { data, error } = await api.PUT('/profile', { body: { ...(saved.value.profile ?? draft.value.profile), ...entries, city: city.value } })
+      if (!data) return problemOf(error)
+      setSaved(data, { keeps: false }) // the page has said that your changes on My data go
       // Without a good answer for the career, or without anything in it, your file stays as it is.
       if (draft.value.career && (saved.value.career || stations.length)) {
         const { error } = await api.PUT('/career', { body: { stations } })

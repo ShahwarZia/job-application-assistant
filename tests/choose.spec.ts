@@ -117,7 +117,7 @@ test('a new user gets everything to choose, and Home shows the next step', async
   await expect(page.getByRole('alert')).toHaveCount(0)
 
   const titles = group(page, 'Job titles to search for')
-  await expect(titles).toContainText('The app searches for the first four.')
+  await expect(titles).toContainText('The app searches for the first four. You can sort them on My data.')
   await titles.getByText('A5').click()
   await expect(titles).not.toContainText('The app searches')
   for (const title of ['A1', 'A2', 'A3', 'A4']) await titles.getByText(title).click()

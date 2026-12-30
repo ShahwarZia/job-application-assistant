@@ -5,7 +5,8 @@ import { useEventListener } from '@vueuse/core'
 definePageMeta({ hasNoBar: true })
 const { setup, incomplete } = useSetup()
 const { pieces, draft, choices, lists, knownCity, typedCity, whyNot, waiting, problem, loadSaved, read, send, save, drop } = useCv()
-const toast = useToast()
+const { saved, isChanged } = useMyData()
+const tellSaved = useSavedMessage()
 
 // Without a contact, the API can't hide your name. And it compares each CV with the saved profile
 // first, so with a broken one it would refuse the CV after all your work. So the page says both before.
@@ -38,8 +39,9 @@ const leftOut = computed(() => [...draft.value?.left_out ?? [], ...draft.value?.
 
 async function saveIt() {
   const isFirst = setup.value?.profile === 'missing' // then Home shows the next step, or your first jobs
-  if (!await save()) return
-  toast.add({ title: 'Saved' })
+  const before = saved.value
+  if (!await save() || !saved.value) return
+  tellSaved(before, saved.value)
   await navigateTo(isFirst || incomplete.value ? '/' : '/data')
 }
 
@@ -105,6 +107,7 @@ useEventListener(document, ['dragover', 'drop'], event => event.preventDefault()
     </section>
     <div v-if="step !== 'file' || problem" class="sticky bottom-0 z-10 bg-writing px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] desk:static desk:col-start-2 desk:row-start-3 desk:px-6.5 desk:py-4.25">
       <p v-if="problem || (choices.length && whyNot)" role="alert" class="mb-3 font-bold">{{ problem || whyNot }}</p>
+      <p v-if="step === 'choose' && choices.length && isChanged" class="mb-3">You have changes on My data that are not saved. If you save here, they are gone.</p>
       <UButton v-if="step === 'text'" block :loading="waiting === 'ai'" @click="send">{{ waiting === 'ai' ? 'The AI reads it ...' : 'Send this text to the AI' }}</UButton>
       <UButton v-else-if="step === 'choose' && !choices.length" block to="/data" @click="drop">Back to my data</UButton>
       <UButton v-else-if="step === 'choose'" block :disabled="Boolean(whyNot)" :loading="waiting === 'save'" @click="saveIt">Save</UButton>

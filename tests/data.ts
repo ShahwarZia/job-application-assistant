@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { Career, Contact, DraftProfile, Profile } from '../app/types'
 
 /** The fictional person of the demo. */
@@ -36,6 +36,17 @@ export async function answerData(page: Page, start: { profile: Profile | null, c
     })
   }
   return data
+}
+
+/** Drags with the mouse, to the left edge of `to`. `dragTo()` lets go at once, and a hand never does. */
+export async function drag(page: Page, from: Locator, to: Locator) {
+  const [start, end] = [(await from.boundingBox())!, (await to.boundingBox())!]
+  await page.mouse.move(start.x + 15, start.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(end.x + 5, end.y + 20, { steps: 10 })
+  await page.waitForTimeout(300)
+  await page.mouse.move(end.x + 4, end.y + 20)
+  await page.mouse.up()
 }
 
 const nothing = () => ({ search_terms: [], skills: [], roles: [], education: [], languages: [] })

@@ -85,15 +85,17 @@ export function afterChoices({ profile, career }: SavedData, choices: Choice[]):
 }
 
 /** Why the API would not take it, or ''. */
-export function whyNotSaved(lists: Lists, city: string): string {
+export function whyNotSaved(lists: Partial<Lists> & Pick<Lists, 'search_terms'>, city: string): string {
   if (!lists.search_terms.length) return 'The search needs at least one job title.'
-  const full = LISTS.find(list => lists[list].length > LIMITS[list])
-  if (full) return `${lists[full].length} ${NAMES[full]} are too many, ${LIMITS[full]} fit. Take away some.`
+  if (lists.search_terms.some(title => title.trim().length < 2)) return 'Each job title needs at least two letters.'
+  const count = (list: ListName) => lists[list]?.length ?? 0
+  const full = LISTS.find(list => count(list) > LIMITS[list])
+  if (full) return `${count(full)} ${NAMES[full]} are too many, ${LIMITS[full]} fit. Take away some.`
   return city.trim().length < 2 ? 'The search needs a city.' : ''
 }
 
 /** The search takes only the first ones of your profile. */
-export const searchNote = (terms: number) => terms > MAX_WORDS ? 'The app searches for the first four.' : ''
+export const searchNote = (terms: number) => terms > MAX_WORDS ? 'The app searches for the first four. You can sort them on My data.' : ''
 
 export function entryText(entry: Entry): { title: string, note: string } {
   if (typeof entry === 'string') return { title: entry, note: '' }

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Letter } from '../app/types'
 import { cards, column, head } from './board'
-import { CAREER, ERIKA, PROFILE } from './data'
+import { CAREER, drag, ERIKA, PROFILE } from './data'
 
 // These tests change the demo. So they run one after the other, and each one starts anew.
 test.beforeEach(async ({ request }) => {
@@ -51,6 +51,25 @@ test('the app hides what it knows of my CV, and saves what I take from the rest'
   await expect(page.getByRole('heading', { name: 'My data', level: 1 })).toBeVisible()
   const profile = await (await request.get('/api/profile')).json()
   expect(profile).toEqual({ ...PROFILE, skills: PROFILE.skills.filter(skill => skill !== 'Git') })
+})
+
+test('the skill that I drag to the front is the first one on Home and Jobs, without a reload', async ({ page }) => {
+  const badges = () => page.getByRole('list', { name: 'Your skills in this ad' }).first().getByRole('listitem')
+  await page.goto('/')
+  await expect(badges()).toHaveText(['Vue 3', 'TypeScript', 'Node.js', 'Playwright'])
+  await page.getByRole('link', { name: 'My data' }).click()
+  const skills = page.getByRole('list', { name: 'Your skills in order' }).getByRole('listitem')
+  await drag(page, skills.filter({ hasText: 'Playwright' }), skills.first())
+  await expect(skills.first()).toHaveText('Playwright')
+  await page.getByRole('button', { name: 'Remove Node.js' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click()
+  await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
+  await page.reload()
+  await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
 })
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
