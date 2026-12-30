@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Letter } from '../app/types'
 import { cards, column, head } from './board'
+import { CAREER, drag, ERIKA, PROFILE } from './data'
 
 // These tests change the demo. So they run one after the other, and each one starts anew.
 test.beforeEach(async ({ request }) => {
   const setup = await (await request.get('/api/setup')).json()
   expect(setup.demo, 'only the demo may lose its letters').toBe(true)
   for (const { run_id } of await (await request.get('/api/letters')).json()) await request.delete(`/api/letters/${run_id}`)
+  for (const [path, data] of [['contact', ERIKA], ['profile', PROFILE], ['career', CAREER]] as const) await request.put(`/api/${path}`, { data })
   await request.post('/api/jobs/search', { data: {} }) // the words of the profile
   for (const { ref } of (await (await request.get('/api/jobs')).json()).jobs) await request.post('/api/jobs/hidden', { data: { ref, hidden: false } })
 })
@@ -22,6 +24,53 @@ async function writeLetter(request: APIRequestContext, ref = '10000-0000000001-S
   await expect.poll(async () => (await read()).state.kind, { timeout: 40_000 }).toBe('review')
   return read()
 }
+
+test('my new address is saved, also after a reload', async ({ page }) => {
+  await page.goto('/data/contact')
+  const street = page.getByLabel('Street and number')
+  await expect(street).toHaveValue('Musterweg 12')
+  await street.fill('Beispielstraße 5')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'My data', level: 1 })).toBeVisible()
+  await page.goto('/data/contact')
+  await expect(street).toHaveValue('Beispielstraße 5')
+  await expect(page.getByLabel('First and last name')).toHaveValue('Erika Mustermann')
+})
+
+test('the app hides what it knows of my CV, and saves what I take from the rest', async ({ page, request }) => {
+  await page.goto('/data/cv')
+  const text = 'Erika Musterman 🎨\nMusterweg 12, 10115 Berlin\nerika.mustermann@example.com | 030 23125042\n\n2021 – 2026 Softwareentwicklerin, Vue 3 und TypeScript\n'
+  await page.locator('input[type=file]').setInputFiles({ name: 'cv.md', mimeType: 'text/markdown', buffer: Buffer.from(text) })
+  await expect(page.getByRole('button', { name: /^Hidden:/ })).toHaveText(['Erika', 'Musterman', 'Musterweg 12', '10115 Berlin', 'erika.mustermann@example.com', '030 23125042'])
+  const sent = page.waitForRequest('**/api/profile/draft')
+  await page.getByRole('button', { name: 'Send this text to the AI' }).click()
+  expect((await sent).postDataJSON().text.trim()).toBe('🎨\n ,  \n  |  \n\n2021 – 2026 Softwareentwicklerin, Vue 3 und TypeScript')
+  await expect(page.getByRole('heading', { name: 'What the AI has found' })).toBeVisible()
+  await page.getByRole('region', { name: 'Skills' }).getByText('Git').click() // not in the new CV
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'My data', level: 1 })).toBeVisible()
+  const profile = await (await request.get('/api/profile')).json()
+  expect(profile).toEqual({ ...PROFILE, skills: PROFILE.skills.filter(skill => skill !== 'Git') })
+})
+
+test('the skill that I drag to the front is the first one on Home and Jobs, without a reload', async ({ page }) => {
+  const badges = () => page.getByRole('list', { name: 'Your skills in this ad' }).first().getByRole('listitem')
+  await page.goto('/')
+  await expect(badges()).toHaveText(['Vue 3', 'TypeScript', 'Node.js', 'Playwright'])
+  await page.getByRole('link', { name: 'My data' }).click()
+  const skills = page.getByRole('list', { name: 'Your skills in order' }).getByRole('listitem')
+  await drag(page, skills.filter({ hasText: 'Playwright' }), skills.first())
+  await expect(skills.first()).toHaveText('Playwright')
+  await page.getByRole('button', { name: 'Remove Node.js' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click()
+  await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
+  await page.reload()
+  await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
+})
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
   await page.goto('/')

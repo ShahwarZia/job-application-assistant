@@ -7,17 +7,15 @@ const { setup } = defineProps<{ setup: Setup }>()
 const FIELDS = ['Name', 'Street', 'City', 'Email', 'Phone']
 const QUESTIONS = ['What did you build?', 'Who uses it today?']
 
-// me.toml holds your contact details and the facts of the interview, so it counts for both.
-const states = computed(() => [setup.me, setup.profile, setup.me])
+// `me` is the whole me.toml. It needs facts too, so it is only done after the interview.
+const states = computed(() => [setup.contact, setup.profile, setup.me])
 const current = computed(() => states.value.findIndex(state => state !== 'ok') + 1) // 0: all done
 
 // The steps are done and only the model is left, so "Three steps" would be wrong.
 const title = computed(() => current.value ? 'Three steps, then your first jobs' : 'One setting, then your first jobs')
 
-const hint = computed(() => {
-  const problem = states.value[current.value - 1] === 'broken' ? 'broken' : 'missing'
-  return `This page comes later. Until then, the terminal says which file is ${problem}.`
-})
+/** What is wrong with the open step. */
+const problem = computed(() => states.value[current.value - 1] === 'broken' ? 'broken' : 'missing')
 </script>
 
 <template>
@@ -30,14 +28,15 @@ const hint = computed(() => {
         :number="1" title="Contact" what="Your name and address"
         text="They go on top of each letter. The AI never gets them."
         phone-text="Your name and address for the top of each letter. The AI never gets them."
-        :done="setup.me === 'ok'" :now="current === 1"
+        :done="setup.contact === 'ok'" :now="current === 1"
       >
         <template #sheet>
           <div class="flex h-full flex-col justify-between bg-paper px-[10.3cqw] py-[12.9cqw]">
             <div v-for="field in FIELDS" :key="field" class="border-b-[0.9cqw] border-sheet-line pb-[2.2cqw] text-[6cqw] text-soft">{{ field }}</div>
           </div>
         </template>
-        {{ hint }}
+        <p v-if="setup.contact === 'broken'" class="mb-3">Your me.toml is broken. The terminal says why.</p>
+        <UButton to="/data/contact" block>Start</UButton>
       </SetupStep>
       <SetupStep
         :number="2" title="Your CV" what="Upload it as a PDF"
@@ -51,14 +50,15 @@ const hint = computed(() => {
             <span class="font-display text-[32.8cqw]/[0.8] font-extrabold">CV.pdf</span>
           </div>
         </template>
-        {{ hint }}
+        <!-- A new CV is no way out: the API compares it with the saved profile first. -->
+        <template v-if="problem === 'broken'">Your saved profile is broken. The terminal says why.</template>
+        <UButton v-else to="/data/cv" block>Choose your CV</UButton>
       </SetupStep>
-      <!-- Never the open step: it needs the same file as step 1. -->
       <SetupStep
         :number="3" title="Interview" what="Answer a few questions"
         text="About your projects and how you work. Your answers become the facts for your letters."
         phone-text="Your answers about your projects become the facts for your letters."
-        :done="setup.me === 'ok'"
+        :done="setup.me === 'ok'" :now="current === 3"
       >
         <template #sheet>
           <!-- Two short questions with lines for the answers, so it looks like an interview. -->
@@ -69,6 +69,7 @@ const hint = computed(() => {
             </div>
           </div>
         </template>
+        This page comes later. Until then, the terminal says what is {{ problem }}.
       </SetupStep>
       <SetupStep
         title="First jobs" what="The app searches by itself"

@@ -2,7 +2,7 @@
 
 The web page for the API of `cover-letter-agent`: a Nuxt app that shows jobs for my profile and the cover letters for my review. The API is in Python and in its own repo. `uvx` loads it from GitHub, so nobody needs a clone.
 
-Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. On Jobs, I search with my own words and see all found jobs, with one ad beside them. I review, change, send back and approve a letter on its own page, and Letters lists all of them. My data has only its heading.
+Status: Home shows the found jobs and my letters in four columns, and I start letters there. If my files are missing, it shows the first start page. On Jobs, I search with my own words and see all found jobs, with one ad beside them. I review, change, send back and approve a letter on its own page, and Letters lists all of them. On My data, I sort my skills and change my search, my address and my CV. The interview has no page yet, so step 3 of the first start sends me to the terminal.
 
 ## Commands
 
@@ -27,7 +27,8 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - You only start the demo: `pnpm dev` or `pnpm demo`. Never run `pnpm start` or the API without `--demo`. They use my real profile, my letters and my key.
 - Never open a page or a URL on port 3000 or 8000. That is my own app with my real letters.
 - Never open `.env`, which holds my real API key, not with a shell command or a script either.
-- Tests, texts and pictures use only fictional data.
+- Tests, texts and pictures use only fictional data. That counts for a CV too: never open mine.
+- No message and no console output holds a text from a CV.
 - After every change run `pnpm lint`, `pnpm typecheck`, `pnpm test:unit` and `pnpm test`. All must pass.
 
 ## How the parts talk to each other
@@ -41,7 +42,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 ## Home and its data
 
-- The data is there once for the whole app, in composables with `useState`. Only `useSetup()`, `useFoundJobs()` and `useLetters()` ask the API. A component never does, or the same question goes out several times and the answers can be different.
+- The data is there once for the whole app, in composables with `useState`. Only composables ask the API: `useSetup()`, `useFoundJobs()`, `useLetters()`, `useMyData()` and `useCv()`. A component never does, or the same question goes out several times and the answers can be different. The one exception is the form in `data/contact.vue`, because nobody else needs what is typed there.
 - `useWatchedLetters()` keeps the letters up to date, and only the layout calls it. It asks every 2 seconds, but only while a letter is written, and only for that one. The list loads again when the tab gets visible, because another tab or the terminal can change a letter.
 - The API draws a page of a PDF and asks the job board for an ad only when it is asked. So load both only for what is on the screen.
 - `utils/columns.ts` has the rules of the board: what lies in which column, in which order, and where the green circle is. `useBoard()` gives them the data.
@@ -68,6 +69,25 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - **Which ad is open** stands in the URL (`?job=`). Without it, a desktop opens the best job without a letter. This one has to stay when I start its letter. Otherwise the next job takes its place just when I want to see the clock.
 - After "Not for me", a desktop opens the next job. A phone goes back to the list, or an ad that I haven't chosen would cover it.
 
+## My data, my address and my CV
+
+- `/data` has the skills, the search and the languages, `/data/contact` the address, and `/data/cv` reads a CV in three steps: choose the file, check what the AI may see, choose what to take.
+- **"Save" and no saving by itself** on My data, because a half typed city would change the search. My changes stay while I look at another page. A reload of the tab drops them.
+- `useMyData()` has the saved profile and my changes on top of it. `save()` loads the profile first and sends only my changed fields with it, so what another window has saved stays. If both have changed the same field, mine wins.
+- **The order of the skills** is the order of the badges on Home and Jobs. The API sorts `skill_hits` only during a search, so `sortSkills()` does it again here, and a removed skill is gone at once. Without a profile, the order of the API stays.
+- **"Search again"** comes after a save if the found jobs don't fit any more (`whySearchAgain()`): the last search came from my profile and would be another one now, or there is a new skill or another language level. The API compares those two only during a search.
+- The API searches only for the first four job titles. So they can be sorted too, with the same `data/Sortable.vue`.
+
+### The CV
+
+- **The CV is never stored.** Its text is only in the memory of the tab (`useCv()`): never in a cookie, in `localStorage`, in the URL or in a log. A reload drops it, and that is on purpose. Another page doesn't, because the AI has only some requests a day.
+- The API reads the file on this PC and marks what is private. Only `visibleText()` goes to the AI, with one space for each hidden part. What I overlook goes to the AI: there is no second check, and the page has to make that clear.
+- Without my address, the API can't hide it in the CV. So the page asks for that first.
+- The choices go into the files as they are at "Save", and not as they were when the AI answered. So an entry that I have added meanwhile stays and doesn't come in twice, and the limits count for all of it (`chosen()`).
+- New entries have a tick, and those that only my old data has too. So "Save" without a look loses no entry. The exception is a new entry that takes the place of an old one: the page shows which lines are lost.
+- A save here drops my unsaved changes on My data, or they would overwrite the new CV. The page says so above "Save".
+- The profile and the career are two files and two requests. If the second one fails, "Save" again is safe, because the same choices twice change nothing.
+
 ## The review of a letter
 
 - `useReview(runId)` has all rules of the page: the fields, the check, "Undo" and my decision. `utils/review.ts` has the parts of it that need no page, with unit tests.
@@ -83,8 +103,10 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 ## Browser tests
 
-- `tests/demo.spec.ts` is the only file that changes the demo. It runs once and not for each project. Before each test, it deletes all letters of the demo, searches with the profile and puts all hidden jobs back.
+- `tests/demo.spec.ts` is the only file that changes the demo. It runs once and not for each project. Before each test, it deletes all letters of the demo, puts the contact, the profile and the career back, searches with the profile and shows all hidden jobs again.
 - All other tests of the board, the jobs, the review and the list give their own answers with `page.route()`, from `tests/answers.ts`. So they don't depend on what lies in the demo. The object that `answerLetters()` or `answerJobs()` returns can be changed during a test, as the API would do it.
+- `tests/data.ts` has the fictional person, and `answerData()` answers for the profile and the career. `answerJobs()` answers that there is no profile, so a test that needs one calls `answerData()` after it: the last route wins.
+- `dragTo()` lets go at once, and then SortableJS puts the word in the wrong place. So the tests use `drag()`. For a finger, `mydata.spec.ts` sends touch events, and that works only in Chromium.
 - `tests/board.ts` finds the columns and cards, on the desktop and on a phone.
 - If a test needs the time to pass, it moves the clock with `page.clock` and doesn't wait. Only the demo really needs its seconds for a letter.
 
@@ -124,3 +146,10 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - The job board corrects a typing mistake in a place. For a place that it doesn't know, it finds nothing and gives no error. So the page says "Check the place" when there are no jobs.
 - A hidden list loses its scroll position, and on a phone the ad takes the place of the list. So `pages/jobs.vue` remembers it.
 - "All jobs" on a phone goes back in the history if I have come from the list. A normal link would add a step, and the Back button would open the ad again.
+- SortableJS misses `pointercancel` after a swipe over a word, and then the next hold does nothing. So `data/Sortable.vue` has `supportPointer: false`.
+- The bar with "Save" on My data comes with the first letter and would cover the field on a phone. So the page scrolls the field up, and `scroll-mb-32` is the space for the bar.
+- A word that I have typed but not added is missing after "Save". So `data/Sortable.vue` adds it when the cursor leaves the field.
+- In the text of the CV, a line break between two tags would be one in the text, and all places after it would be wrong. So the template in `data/CvText.vue` has none.
+- "Hide it from the AI" needs `@mousedown.prevent`, or the press takes the mark away before the click. On a phone the button stands above the lower bar, because the phone puts its own menu next to the mark.
+- A file that is dropped beside the field: the browser opens it and leaves the page, and the text is lost. So `data/cv.vue` stops that for the whole page.
+- 409 from `/api/profile` or `/api/career` means that there is no good file. Any other error must not look like that, or a save would replace my data with only the new entries.

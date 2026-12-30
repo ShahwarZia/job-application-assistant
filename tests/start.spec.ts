@@ -27,26 +27,42 @@ test('after a minute, it says to look into the terminal', async ({ page }) => {
 })
 
 test('without any file, the first step is open', async ({ page, isMobile }) => {
-  await answerSetup(page, { profile: 'missing', me: 'missing', model: 'missing' })
+  await answerSetup(page, { profile: 'missing', contact: 'missing', me: 'missing', model: 'missing' })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Three steps, then your first jobs' })).toBeVisible()
   const open = page.locator('[aria-current=step]')
   await expect(open).toContainText('Contact')
-  await expect(open).toContainText('the terminal says which file is missing.')
+  await expect(open.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/data/contact')
   await expect(page.getByText('(done)')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'The key for the AI model is missing' })).toBeInViewport()
   await expect(page.getByText('Start the demo with pnpm demo')).toBeVisible({ visible: !isMobile })
 })
 
 test('with me.toml, steps 1 and 3 are done and the CV is open', async ({ page }) => {
-  await answerSetup(page, { profile: 'broken' })
+  const setup = await answerSetup(page, { profile: 'broken' })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Contact (done)' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Interview (done)' })).toBeVisible()
   const open = page.locator('[aria-current=step]')
   await expect(open).toContainText('Your CV')
-  await expect(open).toContainText('the terminal says which file is broken.')
+  await expect(open).toContainText('Your saved profile is broken. The terminal says why.')
+  await expect(open.getByRole('link')).toHaveCount(0) // a new CV is compared with it first, so it is no way out
   await expect(page.getByText('AI model')).toHaveCount(0)
+  setup.profile = 'missing'
+  await page.reload()
+  await expect(open.getByRole('link', { name: 'Choose your CV' })).toHaveAttribute('href', '/data/cv')
+})
+
+test('my name and address alone are not enough for the interview', async ({ page }) => {
+  const setup = await answerSetup(page, { me: 'missing' })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Contact (done)' })).toBeVisible()
+  const open = page.locator('[aria-current=step]')
+  await expect(open).toContainText('Interview')
+  await expect(open).toContainText('the terminal says what is missing.')
+  setup.me = 'broken' // a mistake in one of the facts
+  await page.reload()
+  await expect(open).toContainText('the terminal says what is broken.')
 })
 
 test('if only the settings for the model are missing, no step is open', async ({ page }) => {

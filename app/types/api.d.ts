@@ -26,6 +26,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Contact */
+        get: operations["get_contact_contact_get"];
+        /**
+         * Put Contact
+         * @description Saves them. Your facts and your comments in the file stay as they are.
+         */
+        put: operations["put_contact_contact_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_profile_get"];
+        /**
+         * Put Profile
+         * @description Saves the whole profile in place of the old one. It counts at once.
+         */
+        put: operations["put_profile_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read My Cv
+         * @description The whole text of a CV in pieces, with your contact details marked as hidden.
+         *
+         *     Without a ``name``, the one from your ``me.toml`` is hidden. Nothing is saved.
+         */
+        post: operations["read_my_cv_profile_cv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Profile
+         * @description Lets the model write a profile and a career, and compares them with yours.
+         *
+         *     These are two requests, so it takes some seconds. The code drops what the CV doesn't
+         *     show.
+         */
+        post: operations["draft_profile_profile_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/career": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Career */
+        get: operations["get_career_career_get"];
+        /**
+         * Put Career
+         * @description Saves the whole career in place of the old one.
+         */
+        put: operations["put_career_career_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Interview
+         * @description It has no topics as long as you haven't prepared it.
+         */
+        get: operations["get_interview_interview_get"];
+        put?: never;
+        /**
+         * Prepare Interview
+         * @description Makes the topics, or after a new CV only the new ones. Your answers stay.
+         *
+         *     One request to the model, or none if no station of your career is new.
+         */
+        post: operations["prepare_interview_interview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/topics/{topic_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Answers
+         * @description Saves what you have typed. It asks no model, so nothing is lost if that fails.
+         *
+         *     The sentences of an answer that you have changed are gone after that.
+         */
+        put: operations["put_answers_interview_topics__topic_id__answers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/topics/{topic_id}/sentences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Topic
+         * @description Lets the model turn your answers into sentences: one request.
+         *
+         *     They take the place of the old ones. The model can also ask back, once for each
+         *     topic. Then the topic has one or two questions more.
+         */
+        post: operations["write_topic_interview_topics__topic_id__sentences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/topics/{topic_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Topic
+         * @description Writes the sentences into your ``me.toml``, so the next letter can use them.
+         *
+         *     After that, the topic is done, and what you have typed there is deleted.
+         */
+        post: operations["approve_topic_interview_topics__topic_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/topics/{topic_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Topic
+         * @description Skips a topic or brings it back. What you have typed there stays.
+         */
+        post: operations["skip_topic_interview_topics__topic_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -262,6 +483,22 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * Answers
+         * @description One for each question of the topic, in their order. Empty if you skip it.
+         */
+        Answers: {
+            /** Answers */
+            answers: string[];
+        };
+        /**
+         * Approval
+         * @description The sentences that are true. With none, the topic is done without a fact.
+         */
+        Approval: {
+            /** Facts */
+            facts: components["schemas"]["NewFact"][];
+        };
+        /**
          * AsksOnceMore
          * @description After a pause, the overloaded models get a second try.
          */
@@ -277,6 +514,36 @@ export interface components {
              */
             kind: "asks_once_more";
         };
+        /** Body_read_my_cv_profile_cv_post */
+        Body_read_my_cv_profile_cv_post: {
+            /**
+             * Cv
+             * Format: binary
+             */
+            cv: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /** Career */
+        Career: {
+            /** Stations */
+            stations: components["schemas"]["Station"][];
+        };
+        /**
+         * Contact
+         * @description For the export only. The writer never gets these.
+         */
+        Contact: {
+            name: components["schemas"]["ContactText"];
+            street: components["schemas"]["ContactText"];
+            city: components["schemas"]["ContactText"];
+            email: components["schemas"]["ContactText"];
+            phone: components["schemas"]["ContactText"];
+        };
+        ContactText: string;
         /**
          * Corrects
          * @description The check found problems, and now the writer corrects them.
@@ -313,6 +580,83 @@ export interface components {
             more_on_board: number;
         };
         /**
+         * DraftCareer
+         * @description The same as in ``DraftProfile``, but for your career.
+         */
+        DraftCareer: {
+            career: components["schemas"]["Career"];
+            /** New */
+            new: components["schemas"]["Station"][];
+            /** Gone */
+            gone: components["schemas"]["Station"][];
+            /** Left Out */
+            left_out: components["schemas"]["Dropped"][];
+        };
+        /**
+         * DraftProfile
+         * @description What you choose from. Nothing of it is saved yet.
+         */
+        DraftProfile: {
+            profile: components["schemas"]["Profile"];
+            new: components["schemas"]["Entries"];
+            gone: components["schemas"]["Entries"];
+            /** Left Out */
+            left_out: components["schemas"]["Dropped"][];
+            career: components["schemas"]["DraftCareer"] | null;
+        };
+        /**
+         * Dropped
+         * @description A draft entry left out of the profile, and why.
+         */
+        Dropped: {
+            /** Field */
+            field: string;
+            /** Value */
+            value: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * Entries
+         * @description Some entries of a profile.
+         */
+        Entries: {
+            /**
+             * Search Terms
+             * @default []
+             */
+            search_terms: string[];
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
+            /**
+             * Roles
+             * @default []
+             */
+            roles: components["schemas"]["Role"][];
+            /**
+             * Education
+             * @default []
+             */
+            education: string[];
+            /**
+             * Languages
+             * @default []
+             */
+            languages: components["schemas"]["Language"][];
+        };
+        Fact: string;
+        /**
+         * FactIds
+         * @description One for each sentence, in their order. An old one if it was a fact already.
+         */
+        FactIds: {
+            /** Ids */
+            ids: string[];
+        };
+        /**
          * Failed
          * @description A step has failed. A retry can help.
          */
@@ -329,6 +673,16 @@ export interface components {
         };
         /** @enum {string} */
         FailedStep: "draft" | "check" | "fix" | "export";
+        /**
+         * Gap
+         * @description A time in which your CV says nothing.
+         */
+        Gap: {
+            /** Start */
+            start: string;
+            /** End */
+            end?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -353,6 +707,14 @@ export interface components {
              * @enum {string}
              */
             kind: "review" | "exported" | "stopped";
+        };
+        /** Interview */
+        Interview: {
+            /**
+             * Topics
+             * @default []
+             */
+            topics: components["schemas"]["Topic"][];
         };
         /** JobAd */
         JobAd: {
@@ -388,6 +750,13 @@ export interface components {
             counts: components["schemas"]["Counts"] | null;
             /** Jobs */
             jobs: components["schemas"]["ListedJob"][];
+        };
+        /** Language */
+        Language: {
+            /** Language */
+            language: string;
+            /** Level */
+            level: string | null;
         };
         /** LanguageDetail */
         LanguageDetail: {
@@ -495,7 +864,7 @@ export interface components {
             /** Facts */
             facts: string[];
             /** Problems */
-            problems: components["schemas"]["Mark"][];
+            problems: components["schemas"]["cover_letter_agent__api__desk__Mark"][];
         };
         /**
          * LetterSummary
@@ -540,18 +909,6 @@ export interface components {
             is_hidden: boolean;
         };
         /**
-         * Mark
-         * @description Something that is wrong in one paragraph, to underline.
-         */
-        Mark: {
-            /** Words */
-            words: string;
-            /** Reason */
-            reason: string;
-            /** Typed */
-            typed: boolean;
-        };
-        /**
          * NamedFact
          * @description A fact, so that you can compare it with your paragraph in a review.
          */
@@ -560,6 +917,14 @@ export interface components {
             text: string;
             /** Place */
             place: components["schemas"]["Place"] | components["schemas"]["TypedPlace"] | null;
+        };
+        /**
+         * NewFact
+         * @description A sentence as you want it, and where it belongs.
+         */
+        NewFact: {
+            text: components["schemas"]["Fact"];
+            place: components["schemas"]["Place"];
         };
         /** NewLetter */
         NewLetter: {
@@ -611,6 +976,12 @@ export interface components {
             kind: "no_schema";
         };
         /**
+         * NoValues
+         * @description ``{}``. A website that you visit can't send JSON to this API without asking your
+         *     browser first. So it can't start a request to the model.
+         */
+        NoValues: Record<string, never>;
+        /**
          * NotCorrected
          * @description The writer couldn't correct the letter, so you review it with its problems.
          */
@@ -625,6 +996,19 @@ export interface components {
              * @constant
              */
             kind: "not_corrected";
+        };
+        /**
+         * Piece
+         * @description A part of the text.
+         *
+         *     Not its position: Python counts an emoji as one character, a browser as two. So the
+         *     page would hide the wrong letters.
+         */
+        Piece: {
+            /** Text */
+            text: string;
+            /** Hidden */
+            hidden: boolean;
         };
         /**
          * Place
@@ -652,6 +1036,43 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** Profile */
+        Profile: {
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Search Terms */
+            search_terms: string[];
+            /** City */
+            city: string | null;
+            /** Radius Km */
+            radius_km: number;
+            /** Skills */
+            skills: string[];
+            /** Roles */
+            roles: components["schemas"]["Role"][];
+            /** Education */
+            education: string[];
+            /** Languages */
+            languages: components["schemas"]["Language"][];
+        };
+        /** Question */
+        Question: {
+            /** Text */
+            text: string;
+            /**
+             * Answer
+             * @default
+             */
+            answer: string;
+            /**
+             * Follow Up
+             * @default false
+             */
+            follow_up: boolean;
+        };
         /**
          * Queued
          * @description The letter waits for its turn.
@@ -665,6 +1086,15 @@ export interface components {
              * @constant
              */
             kind: "queued";
+        };
+        /** Role */
+        Role: {
+            /** Title */
+            title: string;
+            /** Start Year */
+            start_year: number | null;
+            /** End Year */
+            end_year: number | null;
         };
         /**
          * SeenDecision
@@ -702,6 +1132,25 @@ export interface components {
             address: string;
         };
         /**
+         * Sentence
+         * @description Written by the model from your answers. It is no fact yet.
+         */
+        Sentence: {
+            /** Text */
+            text: string;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: number[];
+            place: components["schemas"]["Place"];
+            /**
+             * Marks
+             * @default []
+             */
+            marks: components["schemas"]["cover_letter_agent__interview__topics__Mark"][];
+        };
+        /**
          * Setup
          * @description What a letter needs. If a part isn't ``ok``, only the terminal says why.
          */
@@ -709,13 +1158,74 @@ export interface components {
             /** Demo */
             demo: boolean;
             profile: components["schemas"]["SetupState"];
+            contact: components["schemas"]["SetupState"];
             me: components["schemas"]["SetupState"];
             model: components["schemas"]["SetupState"];
         };
         /** @enum {string} */
         SetupState: "ok" | "missing" | "broken";
+        /** Skip */
+        Skip: {
+            /** Skipped */
+            skipped: boolean;
+        };
         State: components["schemas"]["Queued"] | components["schemas"]["Writing"] | components["schemas"]["Failed"] | components["schemas"]["Idle"];
+        /**
+         * Station
+         * @description A new field needs a default, and none is renamed: the career is saved.
+         */
+        Station: {
+            kind: components["schemas"]["StationKind"];
+            /** Title */
+            title: string;
+            /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
+             * Time
+             * @default
+             */
+            time: string;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: string[];
+        };
+        /** @enum {string} */
+        StationKind: "work" | "own_project" | "education";
         Step: components["schemas"]["NoAnswer"] | components["schemas"]["AsksOnceMore"] | components["schemas"]["NoSchema"] | components["schemas"]["Corrects"] | components["schemas"]["NotCorrected"];
+        /** Topic */
+        Topic: {
+            /** Id */
+            id?: string;
+            kind: components["schemas"]["TopicKind"];
+            station?: components["schemas"]["Station"] | null;
+            gap?: components["schemas"]["Gap"] | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["Question"][];
+            /**
+             * Sentences
+             * @default []
+             */
+            sentences: components["schemas"]["Sentence"][];
+            /**
+             * Asked Back
+             * @default false
+             */
+            asked_back: boolean;
+            /** @default open */
+            state: components["schemas"]["TopicState"];
+        };
+        /** @enum {string} */
+        TopicKind: "about_me" | "station" | "gap" | "skills";
+        /** @enum {string} */
+        TopicState: "open" | "done" | "skipped";
         /**
          * TypedPlace
          * @description The place of a typed fact: you have typed it into this letter.
@@ -764,6 +1274,14 @@ export interface components {
             ctx?: Record<string, never>;
         };
         /**
+         * VisibleText
+         * @description The text of the CV without the parts that you have hidden.
+         */
+        VisibleText: {
+            /** Text */
+            text: string;
+        };
+        /**
          * Writing
          * @description The letter is being written now.
          */
@@ -780,6 +1298,31 @@ export interface components {
              * @constant
              */
             kind: "writing";
+        };
+        /**
+         * Mark
+         * @description Something that is wrong in one paragraph, to underline.
+         */
+        cover_letter_agent__api__desk__Mark: {
+            /** Words */
+            words: string;
+            /** Reason */
+            reason: string;
+            /** Typed */
+            typed: boolean;
+        };
+        /**
+         * Mark
+         * @description Something in a sentence that you haven't said.
+         */
+        cover_letter_agent__interview__topics__Mark: {
+            /**
+             * Words
+             * @default
+             */
+            words: string;
+            /** Reason */
+            reason: string;
         };
     };
     responses: never;
@@ -806,6 +1349,654 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Setup"];
+                };
+            };
+        };
+    };
+    get_contact_contact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_contact_contact_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Contact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_profile_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_profile_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Profile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_my_cv_profile_cv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_my_cv_profile_cv_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Piece"][];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_profile_profile_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibleText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftProfile"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_career_career_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Career"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_career_career_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Career"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Career"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_interview_interview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interview"];
+                };
+            };
+        };
+    };
+    prepare_interview_interview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoValues"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interview"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_answers_interview_topics__topic_id__answers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Answers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Topic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    write_topic_interview_topics__topic_id__sentences_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Topic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approve_topic_interview_topics__topic_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactIds"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    skip_topic_interview_topics__topic_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Skip"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Topic"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

@@ -8,15 +8,25 @@ export function useFoundJobs() {
   const running = useState<NewSearch | null>('running-search', () => null) // what is searched now
   const searching = computed(() => Boolean(running.value))
   const problem = useState('jobs-problem', () => '') // why there are no jobs, or no new ones
+  const { loadProfile } = useMyData()
   const ads = useState<Record<string, JobAd | 'loading' | 'gone' | 'failed'>>('job-ads', () => ({}))
 
-  /** Loads the jobs of the last search, and searches again if they are old. */
+  /**
+   * The jobs of the last search. Your profile comes with them, because it has the order of your
+   * skills. Without one, they stay in the order of the API.
+   */
+  async function loadJobs() {
+    const [{ data, error }] = await Promise.all([api.GET('/jobs'), loadProfile()])
+    problem.value = data ? '' : problemOf(error)
+    if (data) list.value = data
+    return data
+  }
+
+  /** Loads the jobs, and searches again if they are old. */
   async function openJobs() {
     if (searching.value) return
-    const { data, error } = await api.GET('/jobs')
-    problem.value = data ? '' : problemOf(error)
+    const data = await loadJobs()
     if (!data) return
-    list.value = data
     const isOld = !data.searched_at || Date.now() - Date.parse(data.searched_at) > MAX_AGE
     if (isOld) await searchAgain()
   }
@@ -27,6 +37,7 @@ export function useFoundJobs() {
     running.value = values
     problem.value = ''
     const { data, error } = await api.POST('/jobs/search', { body: values })
+    await loadProfile() // the terminal can have changed it, and the new jobs would miss a new skill
     running.value = null
     if (data) list.value = data // otherwise the jobs of the last search stay
     else problem.value = problemOf(error)
@@ -61,5 +72,5 @@ export function useFoundJobs() {
     ads.value[ref] = data ?? (response.status === 404 ? 'gone' : 'failed')
   }
 
-  return { list, running, searching, problem, ads, openJobs, search, searchAgain, hideJob, loadAd }
+  return { list, running, searching, problem, ads, loadJobs, openJobs, search, searchAgain, hideJob, loadAd }
 }
