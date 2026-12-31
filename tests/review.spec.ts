@@ -60,7 +60,7 @@ test('a paragraph shows the places of its facts, and the facts while you look at
   expect(await text(page).getByText('Ich habe einen Bachelor').first().boundingBox()).toEqual(below)
 })
 
-test('with a problem, the words have a wave, and the reason and all facts are there', async ({ page }) => {
+test('with a problem, the words have a wave and the reason is there, and the facts while you look at it', async ({ page, isMobile }) => {
   await answerLetters(page, [review({
     paragraphs: [
       { text: 'Von 2014 bis 2026 habe ich dort gearbeitet.', facts: ['F1'], problems: [{ words: '2014', reason: '"2014" is in none of your facts', typed: false }] },
@@ -72,9 +72,14 @@ test('with a problem, the words have a wave, and the reason and all facts are th
   await expect(page.getByText('Muster GmbH, 3 problems found')).toBeVisible()
   await expect(text(page).locator('.pencil-wave')).toHaveText(['2014', '60.000'])
   await expect(text(page).getByText('"2014" is in none of your facts', { exact: true })).toBeVisible()
-  await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
   await expect(text(page).getByText('"60.000" is in none of your facts. Please check it', { exact: true })).toBeVisible()
-  await expect(text(page).getByText('Typed by you', { exact: true })).toBeVisible()
+  await expect(place(page, 'Typed by you')).toBeVisible()
+  await expect(text(page).getByText(FACTS.F1!.text)).toHaveCount(0)
+  const below = (await field(page, 'Paragraph 2').boundingBox())!
+  if (isMobile) await place(page, 'Muster Praxissoftware GmbH').tap()
+  else await field(page, 'Paragraph 1').hover()
+  await expect(text(page).getByText(FACTS.F1!.text)).toBeVisible()
+  if (!isMobile) expect(await field(page, 'Paragraph 2').boundingBox()).toEqual(below) // nothing moves under the mouse
   await expect(page.getByText('the letter needs 2 pages').filter({ visible: true })).toHaveCount(1)
 })
 

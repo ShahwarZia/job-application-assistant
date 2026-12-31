@@ -117,6 +117,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 
 - `useReview(runId)` has all rules of the page: the fields, the check, "Undo" and my decision. `utils/review.ts` has the parts of it that need no page, with unit tests.
 - **A text field with marks:** a `<textarea>` can't mark single words. So `review/TextField.vue` has the same text behind it, invisible, in the same font and width. This copy carries the wave and gives the field its height. If you change the font or the space of one, change both.
+- **What stands behind a paragraph:** the reason of a problem is always there, but the facts only while I look at the paragraph. On a desktop they lie over the notes below, so the letter doesn't move. On a phone, a tap opens them.
 - **When a change is saved:** 1.5 seconds after the last key, when the cursor leaves the field, before each decision, and when I leave the page. The API checks it and answers with the marks. An empty line makes two paragraphs, and an empty field deletes its paragraph.
 - Only what is different is sent, one change after the other (`inTurn()`). An answer changes the marks and the facts, but never a text that I have changed meanwhile.
 - **Two windows:** each change names the letter that I have seen (`etag`). `letter` in `useReview()` is that one, and not simply the newest from `useLetters()`. If another window was faster, the API answers 409: the page shows the other text, and mine goes into a message that stays.

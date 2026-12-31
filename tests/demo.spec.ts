@@ -306,8 +306,9 @@ test('the review shows the facts behind a letter, and what no fact shows', async
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(text.locator('.pencil-wave')).toHaveText(['2014', '60.000'])
   await expect(text.getByText('"2014" is in none of your facts. Please check it', { exact: true })).toBeVisible()
+  await text.getByRole('textbox', { name: `Paragraph ${paragraphs.findIndex(one => one.text.includes('2021')) + 1}`, exact: true }).hover()
   await expect(text.getByText('Von 2021 bis 2026 habe ich als Softwareentwicklerin')).toBeVisible() // to compare the two
-  await expect(text.getByText('Typed by you', { exact: true })).toHaveCount(2)
+  await expect(text.getByRole('button', { name: 'Typed by you' })).toHaveCount(2)
 })
 
 test('a wrong year gets a wave and a reason, and "Undo" makes everything as before', async ({ page, request }) => {
@@ -391,7 +392,7 @@ test('the new letter comes by itself, has my own sentence in it, and I can go ba
   await expect(mine).not.toBeEditable()
   const back = page.getByRole('button', { name: 'Back to the letter before' })
   await expect(back).toBeVisible({ timeout: 40_000 })
-  await expect(page.getByText('Typed by you').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Typed by you' }).first()).toBeVisible()
   const written: Letter = await (await request.get(`/api/letters/${run_id}`)).json()
   expect(written.text).toContain('Mein Gehaltswunsch ist 60.000 Euro.')
   expect(written.paragraphs.map(one => one.text)).not.toContain(text)
