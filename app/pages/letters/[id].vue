@@ -6,6 +6,7 @@
 definePageMeta({ hasNoBar: true })
 const runId = useRoute().params.id as string
 const { setup } = useSetup()
+const back = useWayBack()
 const { letter, state, fields, isGone, failed, load, saving, deciding, lastStep, type, enter, leave, undo, sendBack, approve, putBack, remove } = useReview(runId)
 const { columns } = useBoard()
 const { tryAgain } = useLetterButtons()
@@ -39,14 +40,14 @@ async function approveIt() {
   await nextTick()
   page.value?.querySelectorAll('[data-problem]')[unseen]?.scrollIntoView({ block: 'center' })
 }
-async function removeIt() { if (await remove()) await navigateTo('/') }
+async function removeIt() { if (await remove()) await navigateTo(back.to) }
 </script>
 
 <template>
   <StartingPage v-if="!setup" />
   <PageBody v-else-if="isGone">
     <PageTitle>This letter is gone</PageTitle>
-    <UButton to="/" class="mt-8">Home</UButton>
+    <UButton :to="back.to" class="mt-8">{{ back.label }}</UButton>
   </PageBody>
   <div
     v-else-if="letter && state" ref="page"
@@ -57,7 +58,7 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
          has a fixed height: a long comment grows into the row above it, only on the left. -->
     <header class="px-5 pt-1.5 pb-4.5 desk:px-5.5 desk:pt-4.5 desk:pb-4">
       <div class="mb-3.5 flex min-h-11 items-center justify-between gap-4 text-soft">
-        <NuxtLink to="/" class="flex min-h-11 items-center gap-1.5 hover:text-primary"><PencilChevron back />Home</NuxtLink>
+        <NuxtLink :to="back.to" class="flex min-h-11 items-center gap-1.5 hover:text-primary"><PencilChevron back />{{ back.label }}</NuxtLink>
         <!-- On the left of "Undo", so that the button stays where it is: a click on it leaves the
              field first, and that starts a save. -->
         <span role="status" class="ml-auto max-desk:sr-only">{{ saving ? 'Checking ...' : '' }}</span>
@@ -96,7 +97,7 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
           <p class="min-w-0 truncate">Next: <strong lang="de">{{ toCard(others[0]).title }}</strong></p>
           <UButton color="neutral" variant="outline" class="flex-none" :to="`/letters/${others[0].run_id}`">Next letter</UButton>
         </template>
-        <template v-else><p>No other letter needs you.</p><UButton color="neutral" variant="outline" to="/">Home</UButton></template>
+        <template v-else><p>No other letter needs you.</p><UButton color="neutral" variant="outline" :to="back.to">{{ back.label }}</UButton></template>
       </div>
     </div>
     <div data-approve class="sticky bottom-0 z-10 flex items-start gap-2.5 bg-approved px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] desk:static desk:col-start-2 desk:row-start-4 desk:px-6.5 desk:py-4.25">
@@ -109,6 +110,6 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
   </div>
   <PageBody v-else-if="failed">
     <p>The letter could not be loaded. <button type="button" class="cursor-pointer font-bold text-primary underline" @click="load">Try again</button></p>
-    <UButton to="/" color="neutral" variant="outline" class="mt-8">Home</UButton>
+    <UButton :to="back.to" color="neutral" variant="outline" class="mt-8">{{ back.label }}</UButton>
   </PageBody>
 </template>

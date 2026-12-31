@@ -21,7 +21,7 @@ const draft = ref<NewFact>()
 const busy = ref(false)
 const answer = ref<FactAnswer>()
 const box = useTemplateRef('box')
-const button = useTemplateRef('button')
+const button = useTemplateRef<HTMLElement | { $el: HTMLElement }>('button')
 const length = computed(() => draft.value?.text.trim().length ?? 0) // the API drops the spaces around it too
 
 // What you have pressed is gone then. So the focus goes on in the same place.
@@ -34,7 +34,8 @@ async function cancel() {
   if (answer.value?.isGone) return emit('forget')
   draft.value = answer.value = undefined
   await nextTick()
-  button.value?.focus()
+  const pressed = button.value && '$el' in button.value ? button.value.$el : button.value // UButton is a component
+  pressed?.focus()
 }
 
 /** If it fails, your text stays in its field. */
@@ -61,5 +62,5 @@ async function during(work: () => Promise<FactAnswer>) {
     </div>
   </div>
   <button v-else-if="fact" ref="button" type="button" class="block w-full cursor-pointer bg-paper px-4.5 py-3.5 text-left font-letter text-[17px]/[1.5] wrap-anywhere whitespace-pre-line text-letter hover:bg-paper-near" @click="open"><span class="sr-only">Change: </span><span lang="de">{{ fact.text }}</span></button>
-  <button v-else ref="button" type="button" class="min-h-11 cursor-pointer text-soft underline underline-offset-4 hover:text-primary" @click="open"><slot /></button>
+  <UButton v-else ref="button" size="lg" color="neutral" variant="outline" @click="open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" class="size-4.5"><path d="M12 5v14M5 12h14" /></svg><slot /></UButton>
 </template>

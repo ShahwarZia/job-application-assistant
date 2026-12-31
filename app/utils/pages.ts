@@ -8,3 +8,9 @@ export const PAGES = [
 /** "Letters" is also open while you review one of them. */
 export const isOpen = (page: string, path: string) =>
   path === page || (page !== '/' && path.startsWith(`${page}/`))
+
+/** One letter, and not the list of all. `path` can have a query. */
+export const isLetterPage = (path: unknown) => typeof path === 'string' && path.startsWith('/letters/')
+
+/** The entry in the menu that a path belongs to. */
+export const pageOf = (path: string) => PAGES.find(({ to }) => isOpen(to, path.split('?')[0]!)) ?? PAGES[0]

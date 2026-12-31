@@ -29,11 +29,13 @@ const letterOf = (job: FoundJob) => letters.value?.find(letter => letter.job?.re
 /**
  * The job whose ad is open. Your choice stands in the URL. Without one, a desktop still shows an
  * ad: the best job without a letter. This one has to stay when you start its letter. Otherwise
- * the next job would take its place just when you want to see the clock.
+ * the next job would take its place just when you want to see the clock. It also has to be there
+ * again when you come back from its letter.
  */
 const route = useRoute()
 const router = useRouter()
-const last = ref('')
+const last = useState('open-ad', () => '')
+if (!isBackFromLetter()) last.value = ''
 const next = ref('') // the one that opens when the open one leaves the list
 const open = computed(() => {
   const find = (ref: unknown) => jobs.value.find(job => job.ref === ref)
@@ -43,9 +45,10 @@ const open = computed(() => {
   return find(last.value) ?? find(next.value) ?? jobs.value.find(job => !letterOf(job)) ?? jobs.value[0]
 })
 // By its number, because each answer of the API brings a new object for the same job.
+// immediate: if the jobs are loaded already, the first ad is open from the start.
+watch(() => open.value?.ref, (now) => { if (now) last.value = now }, { immediate: true })
 watch(() => open.value?.ref, (now, before) => {
   const follower = next.value
-  if (now) last.value = now
   if (!isDesk.value && !now !== !before) switchSides(now, follower)
 })
 

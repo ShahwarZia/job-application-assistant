@@ -19,6 +19,10 @@ const OPTIONS = {
   // After a swipe over a word, SortableJS misses `pointercancel`, and then the next hold does
   // nothing. With touch events it works. The types of SortableJS don't know this option.
   supportPointer: false,
+  // SortableJS moves the word itself, on every device. Safari on an iPad says that it is a Mac, and
+  // then SortableJS would leave the dragging to the browser, which doesn't work with a finger.
+  forceFallback: true,
+  fallbackTolerance: 5, // or a click that moves a little would already be a drag
 }
 useSortable(list, words, OPTIONS)
 
