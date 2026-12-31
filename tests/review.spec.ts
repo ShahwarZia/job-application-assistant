@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Letter } from '../app/types'
 import { answerJobs, answerLetters, edited, job, letter, writing } from './answers'
+import { stopClock } from './clock'
 import { answerSetup } from './setup'
 
 const FACTS: Letter['facts'] = {
@@ -234,6 +235,8 @@ test('a change is saved 1.5 seconds after the last key, and the check marks it',
   await page.clock.install()
   const server = await answerLetters(page, [review()])
   await page.goto('/letters/1')
+  await expect(field(page, 'Paragraph 3')).toBeVisible()
+  await stopClock(page)
   await field(page, 'Paragraph 3').fill('Seit 2014 habe ich einen Bachelor.')
   await page.clock.runFor(1400)
   expect(server.decisions).toEqual([])

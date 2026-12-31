@@ -135,7 +135,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - `tests/data.ts` has the fictional person, and `answerData()` answers for the profile and the career, `answerFacts()` for the facts and the career, and `answerInterview()` for the interview, with the same rules as the API. `answerJobs()` answers that there is no profile, so a test that needs one calls `answerData()` after it: the last route wins.
 - `dragTo()` lets go at once, and then SortableJS puts the word in the wrong place. So the tests use `drag()`. For a finger, `mydata.spec.ts` sends touch events, and that works only in Chromium.
 - `tests/board.ts` finds the columns and cards, on the desktop and on a phone.
-- If a test needs the time to pass, it moves the clock with `page.clock` and doesn't wait. Only the demo really needs its seconds for a letter.
+- If a test needs the time to pass, it moves the clock with `page.clock` and doesn't wait. After `clock.install()`, the clock still runs on. So a test that checks that something has not happened yet stops it first with `stopClock()`. Only the demo really needs its seconds for a letter.
 
 ## The look
 

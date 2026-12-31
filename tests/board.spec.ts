@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { answerJobs, answerLetters, job, letter, writing } from './answers'
 import { cards, column, head } from './board'
+import { stopClock } from './clock'
 
 const jobs = (count: number) => Array.from({ length: count }, (_, index) => job(`${index + 1}`))
 
@@ -241,6 +242,8 @@ test('"Undo" is there for 8 seconds', async ({ page }) => {
   await answerLetters(page, [])
   await answerJobs(page, jobs(2))
   await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Not for me' })).toBeVisible()
+  await stopClock(page)
   await page.getByRole('button', { name: 'Not for me' }).click()
   const undo = page.getByRole('button', { name: 'Undo' })
   await expect(undo).toBeVisible()

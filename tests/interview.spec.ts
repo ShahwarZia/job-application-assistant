@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Topic } from '../app/types'
+import { stopClock } from './clock'
 import { answerFacts, answerInterview, CAREER, sentence, topic } from './data'
 import { answerSetup } from './setup'
 
@@ -60,6 +61,8 @@ test('if the AI gives no answer, the reason is there and I can try again', async
 test('my answer is saved 1.5 seconds after the last key, and when I leave the field', async ({ page }) => {
   await page.clock.install()
   const { server } = await openInterview(page)
+  await expect(field(page, 'Who are you?')).toBeVisible()
+  await stopClock(page)
   await field(page, 'Who are you?').fill('A developer ')
   await page.clock.runFor(1400)
   expect(server.saves).toEqual([])
