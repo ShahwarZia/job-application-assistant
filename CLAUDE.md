@@ -146,6 +146,26 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - Fonts and icons come from npm packages, so the page asks no other server. No dark mode, because the design has none.
 - Before you say that a page matches the design, take a picture of it in the same size and compare the two.
 
+## The README
+
+`README.md` and `docs/` are what a recruiter sees first. The texts in the diagram, its `aria-label` and the descriptions of both pictures in the README belong to it. If one of these changes, check what stands next to it:
+
+| Change | What it touches |
+|---|---|
+| a page, a column on Home or an entry in the menu | "The pages" |
+| what the check of the API compares, or how the facts of a paragraph open | the first paragraph, "A letter" in "The pages" |
+| `useWatchedLetters()`, `stepText()`, or how the API queues, checks and corrects a letter | `docs/click.svg`, and "Asking every two seconds" |
+| the types, the `etag`, the server of the app, `ssr` | its paragraph in "Key decisions and trade-offs" |
+| the look or the way of Jobs or of the review | `docs/demo.gif`. Only I record it |
+| a new version of Nuxt | the versions of Node.js in "Try it" and in `engines`. They are those in `engines` of Nuxt |
+| the browsers or sizes of the tests, a big library | "Tech stack" |
+
+- Promise only what the code guarantees. Never write that the check finds every false sentence: it compares only numbers, times, technologies, employers and degrees. And only the changes to a letter are safe with two windows, not My data.
+- "Try it" keeps its name, because the README of `cover-letter-agent` links to `#try-it`.
+- With a wrong version of Node.js, `pnpm install` only warns because of `engines`. It doesn't stop.
+- The film and the diagram must be readable at 850 px, in the light and in the dark mode of GitHub. No line of the diagram goes through a text.
+- The film shows only the fictional person.
+
 ## Traps
 
 - `uvx` takes Python 3.15 without `--python 3.14`.
