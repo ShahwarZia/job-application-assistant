@@ -18,7 +18,7 @@ const groups = computed(() => seen.value.map(place => ({ place, facts: (facts.va
 /** What you have pressed is gone. So the focus goes to the fact, which can stand at another place now. A deleted one has only its place. */
 async function show(place: Place, id?: string) {
   await nextTick()
-  const box = id ? `[data-fact="${id}"]` : `[data-place="${CSS.escape(placeKey(place))}"]`
+  const box = id ? `[data-fact="${id}"]` : `[data-place="${CSS.escape(placeKey(place))}"] [data-new]`
   document.querySelector<HTMLElement>(`${box} > button`)?.focus()
 }
 </script>
@@ -30,17 +30,24 @@ async function show(place: Place, id?: string) {
     <PageTitle class="-ml-0.5">My facts</PageTitle>
     <p class="mt-6.5 max-w-160 text-lg">A letter says only what stands here. <template v-if="facts?.length">Click a fact to change it.</template></p>
     <p v-if="problem" role="alert" class="mt-5 font-bold">{{ problem }}</p>
-    <div v-if="facts" class="mt-9 flex max-w-240 flex-col gap-9">
-      <section v-for="group in groups" :key="placeKey(group.place)" :data-place="placeKey(group.place)" :aria-label="placeLabel(group.place)">
-        <h2 class="mb-3.5 font-display text-[30px]/none font-extrabold wrap-anywhere desk:text-[36px]/none">{{ placeLabel(group.place) }}</h2>
-        <ul v-if="group.facts.length" class="flex flex-col gap-px">
-          <li v-for="fact in group.facts" :key="fact.id" :data-fact="fact.id">
-            <DataFact :fact="fact" :place="fact.place" :places="places" :save="now => change(fact.id, now)" :remove="() => remove(fact.id)" :done="id => show(group.place, id)" @forget="forget(fact.id)" />
-          </li>
-        </ul>
-        <DataFact :place="group.place" :places="places" :save="add" :done="id => show(group.place, id)">Add a fact</DataFact>
+    <!-- As in a CV, and as on Letters: the place on the left, what you did there on the right. -->
+    <div v-if="facts" class="mt-9 flex flex-col gap-9 desk:gap-0">
+      <section
+        v-for="group in groups" :key="placeKey(group.place)" :data-place="placeKey(group.place)" :aria-label="placeLabel(group.place)"
+        class="desk:grid desk:grid-cols-[15rem_minmax(0,1fr)] desk:gap-x-6 desk:border-t desk:border-ink/20 desk:py-7"
+      >
+        <h2 class="mb-3.5 font-display text-[30px]/none font-extrabold text-balance wrap-anywhere desk:text-[36px]/none">{{ placeLabel(group.place) }}</h2>
+        <div class="flex flex-col gap-3.5">
+          <ul v-if="group.facts.length" class="flex flex-col gap-px">
+            <li v-for="fact in group.facts" :key="fact.id" :data-fact="fact.id">
+              <DataFact :fact="fact" :place="fact.place" :places="places" :save="now => change(fact.id, now)" :remove="() => remove(fact.id)" :done="id => show(group.place, id)" @forget="forget(fact.id)" />
+            </li>
+          </ul>
+          <div data-new><DataFact :place="group.place" :places="places" :save="add" :done="id => show(group.place, id)">Add a fact</DataFact></div>
+        </div>
       </section>
-      <DataFact v-if="!groups.length" :place="ABOUT_ME" :places="places" :save="add" :done="id => show(ABOUT_ME, id)">Add your first fact</DataFact>
+      <!-- The div keeps the button small, and the form as wide as the page. -->
+      <div v-if="!groups.length"><DataFact :place="ABOUT_ME" :places="places" :save="add" :done="id => show(ABOUT_ME, id)">Add your first fact</DataFact></div>
     </div>
   </PageBody>
 </template>

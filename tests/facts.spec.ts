@@ -173,3 +173,20 @@ test('with a broken file, the page says so and offers no new fact', async ({ pag
   await expect(page.getByRole('alert')).toHaveText('Your me.toml can\'t be used, the terminal says why.')
   await expect(page.getByRole('button', { name: /^Add/ })).toHaveCount(0)
 })
+
+test('on a desktop the place stands on the left of its facts, and they go to the right edge of the page', async ({ page, isMobile }) => {
+  await openFacts(page)
+  const title = (await page.getByRole('heading', { name: MUSTER.employer }).boundingBox())!
+  const first = (await fact(page, FACTS[0]!.text).boundingBox())!
+  if (isMobile) return expect(first.y).toBeGreaterThan(title.y + title.height)
+  expect(first.x).toBeGreaterThan(title.x + title.width)
+  expect(first.y).toBe(title.y)
+  expect(page.viewportSize()!.width - first.x - first.width).toBeLessThan(60)
+})
+
+test('the form for my first fact is as wide as the page', async ({ page }) => {
+  await openFacts(page, [])
+  await button(page, 'Add your first fact').click()
+  const { x, width } = (await field(page).boundingBox())!
+  expect(page.viewportSize()!.width - x - width).toBeLessThan(80)
+})
