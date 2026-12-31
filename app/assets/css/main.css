@@ -71,6 +71,15 @@
   --pencil: 3px; /* how thick the pencil marks a text. A small page needs more. */
 }
 
+/*
+ * Tailwind asks whether the main input can hover. An iPad always says no, also with a mouse. So
+ * this asks whether any input can. A phone without a mouse still has no hover, or a button would
+ * keep its hover colour after a tap.
+ */
+@custom-variant hover {
+  @media (any-hover: hover) { &:hover { @slot; } }
+}
+
 /* A German job title can be one word that is wider than its column. Needs lang="de". */
 @utility job-title {
   hyphens: auto;
