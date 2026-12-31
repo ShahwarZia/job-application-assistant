@@ -88,6 +88,16 @@
   text-decoration-skip-ink: none;
 }
 
+/*
+ * A part of the page that scrolls by itself. It is `relative`, because a text only for screen
+ * readers (`sr-only`) has the position `absolute`. Without a parent with a position, it would
+ * stand in the whole page and make the window scroll too, into empty space.
+ */
+@utility scroll-column {
+  position: relative;
+  overflow-y: auto;
+}
+
 @layer base {
   body { line-height: 1.35; }
 

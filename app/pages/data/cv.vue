@@ -67,7 +67,7 @@ useEventListener(document, ['dragover', 'drop'], event => event.preventDefault()
       <h1 ref="title" tabindex="-1" class="font-display text-[44px]/[0.94] font-extrabold tracking-[-0.01em] outline-none desk:text-[56px]/[0.92]">{{ TITLES[step] }}</h1>
     </header>
     <!-- On a phone it stands above the text, or you would read it too late. -->
-    <aside class="px-4 pt-3.5 pb-5 text-[17px] desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:overflow-y-auto desk:bg-writing desk:px-6.5 desk:pt-24 desk:text-lg">
+    <aside class="px-4 pt-3.5 pb-5 text-[17px] desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:scroll-column desk:bg-writing desk:px-6.5 desk:pt-24 desk:text-lg">
       <p v-if="step === 'file'">The file stays on this PC, and the app doesn't keep it. Next, you see its text and decide what the AI gets.</p>
       <template v-else-if="step === 'text'">
         <p><span class="rounded-xs bg-ink px-1.5 py-[2px] text-paper">Black</span> stays on this PC. The AI gets the rest.</p>
@@ -82,7 +82,7 @@ useEventListener(document, ['dragover', 'drop'], event => event.preventDefault()
       <button v-if="step !== 'file'" type="button" class="min-h-11 cursor-pointer text-soft underline underline-offset-4 hover:text-primary desk:mt-5" :disabled="Boolean(waiting)" @click="drop">Take another file</button>
     </aside>
     <!-- The key: a new step begins at its top. -->
-    <section :key="step" class="flex-1 px-4 pb-8 desk:col-start-1 desk:row-span-2 desk:row-start-2 desk:overflow-y-auto desk:px-5.5">
+    <section :key="step" class="flex-1 px-4 pb-8 desk:col-start-1 desk:row-span-2 desk:row-start-2 desk:scroll-column desk:px-5.5">
       <label
         v-if="step === 'file'" class="grid min-h-80 cursor-pointer place-items-center px-6 py-12 text-center has-focus-visible:outline-2 has-focus-visible:outline-primary"
         :class="over ? 'bg-paper-typing' : 'bg-paper'" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="take($event.dataTransfer?.files)"

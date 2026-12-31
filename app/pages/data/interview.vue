@@ -87,7 +87,7 @@ const H1 = 'font-display text-[44px]/[0.94] font-extrabold tracking-[-0.01em] ou
     </div>
   </PageBody>
   <div v-else class="flex flex-1 flex-col bg-found desk:grid desk:h-dvh desk:flex-none desk:grid-cols-[minmax(0,1fr)_clamp(20rem,28%,26rem)] desk:grid-rows-[minmax(0,1fr)_auto]">
-    <section ref="box" class="flex-1 px-4 pt-1.5 pb-8 desk:col-start-1 desk:row-start-1 desk:overflow-y-auto desk:px-5.5 desk:pt-4.5">
+    <section ref="box" class="flex-1 px-4 pt-1.5 pb-8 desk:col-start-1 desk:row-start-1 desk:scroll-column desk:px-5.5 desk:pt-4.5">
       <NuxtLink to="/data" class="mb-3.5 flex min-h-11 w-fit items-center gap-1.5 text-soft hover:text-primary"><PencilChevron back />My data</NuxtLink>
       <!-- The key: another topic closes the list. -->
       <details :key="id" class="mb-5 bg-writing px-4 py-3 desk:hidden">
@@ -129,7 +129,7 @@ const H1 = 'font-display text-[44px]/[0.94] font-extrabold tracking-[-0.01em] ou
         </template>
       </template>
     </section>
-    <aside class="bg-writing px-4 pt-3 pb-6 max-desk:hidden desk:col-start-2 desk:row-start-1 desk:overflow-y-auto desk:px-6.5 desk:pt-12">
+    <aside class="bg-writing px-4 pt-3 pb-6 max-desk:hidden desk:col-start-2 desk:row-start-1 desk:scroll-column desk:px-6.5 desk:pt-12">
       <h2 class="mb-3 font-display text-[36px]/none font-extrabold">{{ left ? `${left} ${left === 1 ? 'topic' : 'topics'} left` : 'All topics' }}</h2>
       <DataTopics :topics="topics" :open="id" :working="working" :preparing="preparing" :problem="problems.questions" @open="open" @prepare="prepare" />
     </aside>

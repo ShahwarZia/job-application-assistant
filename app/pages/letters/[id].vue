@@ -71,7 +71,7 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
       <p v-if="state.kind === 'exported' && letter.job" class="text-soft"><AdLink :link="letter.job.link">Apply on arbeitsagentur.de</AdLink></p>
     </header>
     <ReviewTabs v-model="tab" :tabs="[{ key: 'text', label: 'Text' }, ...views]" class="desk:hidden" />
-    <div class="flex-1 px-4 pb-4 desk:col-start-1 desk:overflow-y-auto desk:pr-0 desk:pl-5.5" :class="tab !== 'text' && 'max-desk:hidden'">
+    <div class="flex-1 px-4 pb-4 desk:col-start-1 desk:scroll-column desk:pr-0 desk:pl-5.5" :class="tab !== 'text' && 'max-desk:hidden'">
       <ReviewLetter
         :letter="letter" :fields="fields" :locked="locked || deciding || !letter.paragraphs.length" :asks="!locked" :class="busy && 'opacity-55'"
         @type="type" @enter="enter" @leave="leave" @put-back="putBack"
@@ -80,7 +80,7 @@ async function removeIt() { if (await remove()) await navigateTo('/') }
     </div>
     <ReviewRightSide
       v-model="view" :views="views" :shown="isDesk || tab !== 'text'" :letter="letter" :locked="locked" :busy="busy"
-      class="flex-1 px-4 py-5 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:overflow-y-auto desk:bg-approved desk:px-6.5 desk:pt-8.5"
+      class="flex-1 px-4 py-5 desk:col-start-2 desk:row-span-2 desk:row-start-1 desk:scroll-column desk:bg-approved desk:px-6.5 desk:pt-8.5"
       :class="[tab === 'text' && 'max-desk:hidden', tab === 'ad' ? 'bg-found' : 'bg-approved']"
     />
     <div class="bg-writing px-4 py-3.5 desk:col-start-1 desk:px-5.5 desk:py-4.25">

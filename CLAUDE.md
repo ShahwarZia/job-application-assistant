@@ -168,6 +168,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - The last word in `UInputTags` isn't in the list before I press Enter. So the field has `add-on-blur`. "Search" is never disabled because something is missing: a disabled button swallows the click that adds the word. It says what is missing instead.
 - That last word can need another line, and then "Search" moves away before the release of the mouse. So its row has `@mousedown.prevent`, and `submit()` leaves the field itself.
 - The job board corrects a typing mistake in a place. For a place that it doesn't know, it finds nothing and gives no error. So the page says "Check the place" when there are no jobs.
+- A text for screen readers (`sr-only`) in a column that scrolls: without `position: relative` on the column, the whole window gets longer and scrolls into empty space. So a column has `scroll-column` from `main.css` and never only `overflow-y-auto`. `tests/layout.spec.ts` checks it on every page.
 - A hidden list loses its scroll position, and on a phone the ad takes the place of the list. So `pages/jobs.vue` remembers it.
 - "All jobs" on a phone goes back in the history if I have come from the list. A normal link would add a step, and the Back button would open the ad again.
 - SortableJS misses `pointercancel` after a swipe over a word, and then the next hold does nothing. So `data/Sortable.vue` has `supportPointer: false`.

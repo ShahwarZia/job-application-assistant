@@ -41,7 +41,7 @@ const H2 = 'mb-3.5 font-display text-[30px]/none font-extrabold desk:text-[36px]
 <template>
   <StartingPage v-if="!setup" />
   <div v-else class="flex flex-1 flex-col bg-found max-desk:mt-3.5 desk:grid desk:h-dvh desk:flex-none desk:grid-cols-[minmax(0,1fr)_clamp(22rem,32%,30rem)]">
-    <div class="flex flex-col desk:overflow-y-auto">
+    <div class="flex flex-col desk:scroll-column">
       <div class="flex-1 px-5 pt-4.5 pb-10 desk:px-5.5 desk:pt-11">
         <PageTitle class="-ml-0.5">My data</PageTitle>
         <p v-if="problem" role="alert" class="mt-7 font-bold">{{ problem }}</p>
@@ -76,7 +76,7 @@ const H2 = 'mb-3.5 font-display text-[30px]/none font-extrabold desk:text-[36px]
         <UButton color="neutral" variant="outline" :disabled="saving" @click="undo">Undo all changes</UButton>
       </div>
     </div>
-    <aside class="flex flex-col gap-10 bg-writing px-5 pt-7 pb-26 desk:overflow-y-auto desk:px-6.5 desk:pt-12 desk:pb-8">
+    <aside class="flex flex-col gap-10 bg-writing px-5 pt-7 pb-26 desk:scroll-column desk:px-6.5 desk:pt-12 desk:pb-8">
       <section aria-label="Name and address">
         <h2 :class="H2">Name and address</h2>
         <address v-if="contact" class="bg-paper px-6 py-5.5 font-letter text-letter not-italic wrap-anywhere">

@@ -25,8 +25,8 @@ const shade = (step?: { key: StepKey }) => step && `var(--color-${step.key})`
         </button>
       </h2>
       <!-- Each has its smallest width at once, so no text jumps while the column gets wider. -->
-      <div v-if="open === step.key" class="flex min-h-0 min-w-110 flex-1 flex-col overflow-y-auto px-5.5"><BoardWide :step="step.key" /></div>
-      <div v-else class="flex min-h-0 w-52 flex-1 flex-col overflow-x-hidden overflow-y-auto pr-4.5 pb-5 pl-5.5 [scrollbar-width:none]"><BoardNarrow :step="step.key" /></div>
+      <div v-if="open === step.key" class="flex min-h-0 min-w-110 flex-1 flex-col scroll-column px-5.5"><BoardWide :step="step.key" /></div>
+      <div v-else class="flex min-h-0 w-52 flex-1 flex-col overflow-x-hidden scroll-column pr-4.5 pb-5 pl-5.5 [scrollbar-width:none]"><BoardNarrow :step="step.key" /></div>
     </section>
   </div>
 </template>

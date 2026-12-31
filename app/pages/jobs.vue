@@ -109,7 +109,7 @@ const more = computed(() => tab.value.key === 'all' ? list.value?.counts?.more_o
   <StartingPage v-if="!setup" />
   <div v-else ref="page" class="flex flex-1 flex-col bg-found max-desk:mt-3.5 desk:grid desk:h-dvh desk:flex-none desk:grid-cols-[minmax(0,1fr)_clamp(27.5rem,43%,44rem)]">
     <!-- On a desktop the page fills the window, and the two sides scroll on their own. -->
-    <section v-show="isDesk || !open" aria-label="All jobs" class="flex-1 pb-24 desk:overflow-y-auto desk:pb-6">
+    <section v-show="isDesk || !open" aria-label="All jobs" class="flex-1 pb-24 desk:scroll-column desk:pb-6">
       <header class="px-5 pt-4.5 desk:px-5.5 desk:pt-11">
         <PageTitle class="-ml-0.5">Jobs</PageTitle>
         <JobsSearch v-if="list || problem" class="mt-7.5" />
@@ -137,7 +137,7 @@ const more = computed(() => tab.value.key === 'all' ? list.value?.counts?.more_o
       <BoardHint v-else-if="nothing" class="px-5 desk:px-5.5">{{ nothing }}</BoardHint>
     </section>
     <!-- key: another ad starts at its top, and with its first ten skills. -->
-    <section v-if="open" :key="open.ref" aria-label="Job ad" class="flex flex-1 flex-col bg-writing px-4 pt-3 pb-19.5 desk:overflow-y-auto desk:px-5.5 desk:pt-11 desk:pb-0">
+    <section v-if="open" :key="open.ref" aria-label="Job ad" class="flex flex-1 flex-col bg-writing px-4 pt-3 pb-19.5 desk:scroll-column desk:px-5.5 desk:pt-11 desk:pb-0">
       <button type="button" class="mb-1.5 flex min-h-11 cursor-pointer items-center gap-1.5 self-start text-soft hover:text-primary desk:hidden" @click="toList"><PencilChevron back />All jobs</button>
       <JobsCard :job="open" :letter="letterOf(open)" :drop="() => leave(open!, job => drop(job, () => showAgain(job)))" :bring-back="() => leave(open!, bringBack)" />
     </section>
