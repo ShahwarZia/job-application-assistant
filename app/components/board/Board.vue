@@ -12,7 +12,10 @@ watch(problem, (text) => {
   if (text && columns.value.found.length) toast.add({ title: 'The search for new jobs did not work', description: text })
 })
 
-const chosen = ref<StepKey>()
+// If you come back from a letter, the column from before is open again, unless it is empty now.
+const kept = useState<StepKey | undefined>('open-column')
+const chosen = ref(isBackFromLetter() && kept.value && columns.value[kept.value].length ? kept.value : undefined)
+watch(chosen, (now) => { kept.value = now })
 const first = computed<StepKey>(() => {
   const order = ['you', 'found', 'writing', 'approved'] as const
   // During a search, "Found" is only empty for a moment.
