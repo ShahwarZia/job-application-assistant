@@ -55,7 +55,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 | Needs you | first the letters to review, then failed and stopped ones. If something lies here, it has the green circle, otherwise "Found" |
 | Approved | exported letters |
 
-- When Home opens, the first of these that isn't empty is wide: Needs you, Found, Being written, Approved. After that, only my click changes it, so nothing takes away what I am reading.
+- When Home opens, the first of these that isn't empty is wide: Needs you, Found, Being written, Approved. After that, only my click changes it, so nothing takes away what I am reading. The one exception: if I come back from a letter that I have opened here, the column from before is open again (`isBackFromLetter()`), unless it is empty now.
 - The cards are a ring (`utils/ring.ts`): their order never changes, only the one in front. The top strip is the card before it. `useFrontCard()` remembers the front card, so the narrow column and the wide one always show the same.
 - If a button doesn't work, a message at the top right gives the reason from the API (`problemOf()`), and the card stays where it was.
 
@@ -67,7 +67,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - Nothing is searched before I click "Search", because each search sends many requests to the job board. If it fails, my words stay in the fields and the old jobs in the list.
 - **The switch** for jobs that ask for a better language counts for both pages, and a cookie remembers it for a year. If it hides the last jobs, both pages say so. Otherwise an empty Home would have no reason.
 - The app can be wrong about a language, so a wave marks the sentence in the ad. The API joins lines and cuts long sentences, so `markSentences()` searches in the whole text and not line by line.
-- **Which ad is open** stands in the URL (`?job=`). Without it, a desktop opens the best job without a letter. This one has to stay when I start its letter. Otherwise the next job takes its place just when I want to see the clock.
+- **Which ad is open** stands in the URL (`?job=`). Without it, a desktop opens the best job without a letter. This one has to stay when I start its letter. Otherwise the next job takes its place just when I want to see the clock. It is also there again when I come back from its letter.
 - After "Not for me", a desktop opens the next job. A phone goes back to the list, or an ad that I haven't chosen would cover it.
 
 ## My data, my address and my CV
@@ -126,6 +126,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - **An approval stops once** if its own save finds a problem that the page hasn't shown me for at least half a second. It compares the problems and not how many there are. The check never blocks an approval for good.
 - The API doesn't say which paragraphs are the invitation and the greeting. They are the last two, so "Put it back" adds a sentence above them.
 - On a desktop, "Approve" has a row with a fixed height. So a long comment takes its room only from the letter, and the finished page stays as big as it is.
+- **The way back** (`useWayBack()`) leads to the page that I have opened the letter from, and shows its name. The next letter from here doesn't change it. If the page isn't known, for example after a reload in the second letter, it is Home. The browser history alone isn't enough: after "Next letter", the page before is a letter too.
 - Below `desk` there are three tabs, and "Approve" stands where the menu is on other pages. A page without the menu sets `hasNoBar` in `definePageMeta()`.
 
 ## Browser tests
@@ -143,6 +144,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - `desk` in `main.css` is the only width where the app changes: from there on the menu stands on the left, below it the app looks as on a phone. `useIsDesk()` has the same number for what CSS can't decide, so change both together. The menu itself is small below 1280 px, until I choose something else.
 - The green pencil (`components/pencil/`) marks what matters: the open page, and where it is my turn.
 - Nothing bounces at the edges: `overscroll-behavior: none` in `main.css` counts for the page and for every area that scrolls. Later, a swipe to the side will change the column on Home, and without this line Chrome would go back a page instead. A `textarea` is the exception, or the mouse wheel would stop over it.
+- `hover:` has its own variant in `main.css`, with `any-hover`. The one of Tailwind asks only for the main input, and an iPad says no there, also with a mouse. So never write `@media (hover: hover)`.
 - Fonts and icons come from npm packages, so the page asks no other server. No dark mode, because the design has none.
 - Before you say that a page matches the design, take a picture of it in the same size and compare the two.
 
@@ -195,6 +197,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - A hidden list loses its scroll position, and on a phone the ad takes the place of the list. So `pages/jobs.vue` remembers it.
 - "All jobs" on a phone goes back in the history if I have come from the list. A normal link would add a step, and the Back button would open the ad again.
 - SortableJS misses `pointercancel` after a swipe over a word, and then the next hold does nothing. So `data/Sortable.vue` has `supportPointer: false`.
+- Safari on an iPad says that it is a Mac. Then SortableJS leaves the dragging to the browser, and a finger can't sort. So `data/Sortable.vue` has `forceFallback: true`. The tests run only in Chromium, so they check only that no word gets `draggable`.
 - The bar with "Save" on My data comes with the first letter and would cover the field on a phone. So the page scrolls the field up, and `scroll-mb-32` is the space for the bar.
 - A word that I have typed but not added is missing after "Save". So `data/Sortable.vue` adds it when the cursor leaves the field.
 - In the text of the CV, a line break between two tags would be one in the text, and all places after it would be wrong. So the template in `data/CvText.vue` has none.
