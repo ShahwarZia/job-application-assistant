@@ -125,6 +125,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - **"Undo"** goes back one step at a time. A send back is a step too, because the new letter can be worse. The steps count only for the letter after my last change. Otherwise "Undo" would delete what another window has done.
 - **An approval stops once** if its own save finds a problem that the page hasn't shown me for at least half a second. It compares the problems and not how many there are. The check never blocks an approval for good.
 - The API doesn't say which paragraphs are the invitation and the greeting. They are the last two, so "Put it back" adds a sentence above them.
+- On a desktop, "Approve" has a row with a fixed height. So a long comment takes its room only from the letter, and the finished page stays as big as it is.
 - Below `desk` there are three tabs, and "Approve" stands where the menu is on other pages. A page without the menu sets `hasNoBar` in `definePageMeta()`.
 
 ## Browser tests

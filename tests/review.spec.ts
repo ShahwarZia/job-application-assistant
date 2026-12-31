@@ -702,3 +702,15 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('link', { name: '2 more need you' })).toBeInViewport({ ratio: 1 })
   })
 })
+
+test('a long comment takes no room from the finished page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the two sides are only next to each other on a desktop')
+  await answerLetters(page, [review()])
+  await page.goto('/letters/1')
+  const button = page.getByRole('button', { name: 'Approve and save as PDF' })
+  const before = await button.boundingBox()
+  await field(page, 'What should be different?').fill('Eine lange Zeile\n'.repeat(12))
+  await expect.poll(async () => (await field(page, 'What should be different?').boundingBox())!.height).toBeGreaterThan(120)
+  expect(await button.boundingBox()).toEqual(before)
+  await expect(field(page, 'Paragraph 1')).toBeInViewport() // the comment never covers the whole letter
+})
