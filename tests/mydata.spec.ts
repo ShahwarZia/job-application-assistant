@@ -234,3 +234,17 @@ test('on a phone, a short hold starts to drag, and a swipe only scrolls', async 
   await expect(words(page, 'skill')).toHaveText(['HTML', 'Vue 3', 'TypeScript', ...PROFILE.skills.slice(3)])
   await expect(button(page, 'Save')).toBeInViewport({ ratio: 1 }) // above the menu
 })
+
+test.describe('on an iPad, which says that it is a Mac', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15', hasTouch: true })
+
+  test('the browser never drags a skill itself', async ({ page }) => {
+    await openData(page)
+    const client = await page.context().newCDPSession(page)
+    const { x, y } = (await words(page, 'skill').first().boundingBox())!
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 15, y: y + 20 }] })
+    await expect(words(page, 'skill').first()).toHaveClass(/sortable-chosen/) // the hold has started it
+    await expect(words(page, 'skill').first()).not.toHaveAttribute('draggable', 'true')
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  })
+})
