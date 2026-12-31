@@ -139,7 +139,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - `app/assets/css/main.css` holds all colours and fonts, `app/app.config.ts` the form of the buttons. A page uses only their names, never a colour code. The one exception is `app/spa-loading-template.html`, which shows before the CSS has loaded.
 - `desk` in `main.css` is the only width where the app changes: from there on the menu stands on the left, below it the app looks as on a phone. `useIsDesk()` has the same number for what CSS can't decide, so change both together. The menu itself is small below 1280 px, until I choose something else.
 - The green pencil (`components/pencil/`) marks what matters: the open page, and where it is my turn.
-- Nothing bounces at the edges: `overscroll-behavior: none` in `main.css` counts for the page and for every area that scrolls. Later, a swipe to the side will change the column on Home, and without this line Chrome would go back a page instead.
+- Nothing bounces at the edges: `overscroll-behavior: none` in `main.css` counts for the page and for every area that scrolls. Later, a swipe to the side will change the column on Home, and without this line Chrome would go back a page instead. A `textarea` is the exception, or the mouse wheel would stop over it.
 - Fonts and icons come from npm packages, so the page asks no other server. No dark mode, because the design has none.
 - Before you say that a page matches the design, take a picture of it in the same size and compare the two.
 

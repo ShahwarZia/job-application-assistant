@@ -110,6 +110,8 @@
    * with the menu. And a swipe to the side would go back to the last page.
    */
   * { overscroll-behavior: none; }
+  /* A text field is an area that scrolls too. Without this, the wheel would stop over it. */
+  textarea { overscroll-behavior: auto; }
 
   /* Windows draws wide white scrollbars. These are thin and let the shade through. */
   * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }

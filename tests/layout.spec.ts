@@ -75,3 +75,15 @@ test('however much is on a page, the window itself doesn\'t scroll', async ({ pa
   await expect(page.getByRole('heading', { name: 'What the AI has found' })).toBeVisible()
   await expectFits(page)
 })
+
+test('the mouse wheel scrolls on while the mouse is over a field', async ({ page }) => {
+  await answerAll(page)
+  for (const [path, name] of [['/data/interview?topic=b', 'Question 1?'], ['/letters/1', 'Paragraph 3']] as const) {
+    await page.goto(path)
+    const field = page.getByRole('textbox', { name, exact: true })
+    await field.hover()
+    const before = (await field.boundingBox())!.y
+    await page.mouse.wheel(0, 100)
+    await expect.poll(async () => (await field.boundingBox())!.y).toBe(before - 100)
+  }
+})
