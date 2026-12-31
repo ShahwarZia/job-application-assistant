@@ -1,12 +1,14 @@
-import type { NewFact, Place, Sentence, Topic } from '~/types'
+import type { NewFact, Place, Sentence, Station, Topic } from '~/types'
 import { placeKey } from './facts'
+
+/** An employer says more than the job title, but a CV sometimes names none. */
+export const stationName = ({ kind, title, place }: Station) => kind === 'work' && place ? place : title
 
 /** The heading of a topic, and what stands below it. */
 export function topicTitle({ kind, station, gap }: Topic): { title: string, note: string } {
   if (kind === 'station' && station) {
-    // An employer says more than the job title, but a CV sometimes names none.
-    const names = station.kind === 'work' && station.place ? [station.place, station.title] : [station.title, station.place]
-    return { title: names[0]!, note: [names[1], station.time].filter(Boolean).join(', ') }
+    const title = stationName(station)
+    return { title, note: [title === station.title ? station.place : station.title, station.time].filter(Boolean).join(', ') }
   }
   if (kind === 'gap' && gap) return { title: gap.end ? `${gap.start} to ${gap.end}` : `Since ${gap.start}`, note: 'Your CV says nothing about this time. You don\'t have to explain it.' }
   if (kind === 'skills') return { title: 'Your skills', note: 'Only from your list of skills. Where did you use them?' }

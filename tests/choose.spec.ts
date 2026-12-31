@@ -37,6 +37,8 @@ test('I choose what is new and what is gone, and only that changes', async ({ pa
   await expect(group(page, 'Languages').getByRole('listitem')).toHaveText('Englisch, C1instead of: B2')
   const job = group(page, 'For the interview').getByRole('listitem').first()
   await expect(job).toContainText('instead of: Muster Praxissoftware GmbH, 03/2021 – 06/2026')
+  // Otherwise it looks as if the interview asks only about the new ones.
+  await expect(group(page, 'For the interview').getByText('Already in your data')).toHaveText('Already in your data and not changed: B.Sc. Medieninformatik, Rezepte-App.')
   await expect(job).toContainText('no longer there:Suche nach Patienten (PostgreSQL)') // the calendar is in both
   await page.getByText('1 entry of the AI left out').click()
   await expect(page.getByText('Cobol: not in the CV')).toBeVisible()
@@ -112,6 +114,7 @@ test('a new user gets everything to choose, and Home shows the next step', async
   }))
   await expect(group(page, 'For the interview').getByRole('listitem')).toHaveCount(4)
   await expect(page.getByText('Not in your new CV')).toHaveCount(0)
+  await expect(page.getByText('Already in your data')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveText('The search needs a city.')
   await page.getByLabel('In which city do you search?').fill('Kiel')
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -142,8 +145,18 @@ test('with a profile but no career, only the career is new. Without a good answe
   await readCv(page, draftOf())
   await expect(page.getByText('There is nothing new in this CV. Your data stays as it is.')).toBeVisible()
   await expect(page.getByText('The part for the interview is missing')).toBeVisible()
+  await expect(group(page, 'For the interview')).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to my data' }).click()
   await expect(page.getByRole('heading', { name: 'My data', level: 1 })).toBeVisible()
+})
+
+test('if no job in the CV is new, the page still names those that are saved', async ({ page }) => {
+  await answerSetup(page)
+  await answerData(page, { profile: PROFILE, career: CAREER })
+  await readCv(page, draftOf({ career: { career: CAREER, new: [], gone: [], left_out: [] } }))
+  await expect(page.getByText('There is nothing new in this CV. Your data stays as it is.')).toBeVisible()
+  await expect(group(page, 'For the interview')).toHaveText('For the interviewAlready in your data and not changed: Muster Praxissoftware GmbH, B.Sc. Medieninformatik, Rechnungsleser, Rezepte-App.')
+  await expect(page.getByRole('link', { name: 'Back to my data' })).toBeVisible()
 })
 
 test('if the app doesn\'t know what is saved, it asks no AI', async ({ page }) => {

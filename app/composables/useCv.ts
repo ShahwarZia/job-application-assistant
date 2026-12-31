@@ -21,6 +21,8 @@ export function useCv() {
   const lists = computed(() => afterChoices(saved.value, choices.value))
   const knownCity = computed(() => (saved.value.profile ?? draft.value?.profile)?.city ?? '')
   const city = computed(() => knownCity.value || typedCity.value.trim())
+  /** Without an answer for the career, the page says so, and nothing has been compared. */
+  const unchanged = computed(() => draft.value?.career ? unchangedStations(savedCareer.value, choices.value) : [])
   const whyNot = computed(() => draft.value ? whyNotSaved(lists.value, city.value) : '')
 
   /** One step at a time. `work` answers with the problem, or with '' if it works. */
@@ -95,5 +97,5 @@ export function useCv() {
     typedCity.value = problem.value = ''
   }
 
-  return { pieces, draft, choices, lists, knownCity, typedCity, whyNot, waiting, problem, loadSaved, read, send, save, drop }
+  return { pieces, draft, choices, unchanged, lists, knownCity, typedCity, whyNot, waiting, problem, loadSaved, read, send, save, drop }
 }

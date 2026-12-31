@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Station } from '../../app/types'
-import { afterChoices, choicesOf, chosen, entryText, leftOutText, lostLines, whyNotSaved } from '../../app/utils/choices'
+import { afterChoices, choicesOf, chosen, entryText, leftOutText, lostLines, unchangedStations, whyNotSaved } from '../../app/utils/choices'
 import { CAREER, draftOf, PROFILE } from '../data'
 
 const BOTH = { profile: true, career: true }
@@ -57,6 +57,16 @@ test('the same choices a second time change nothing', () => {
   const once = afterChoices({ profile, career: null }, choices)
   expect(once.roles).toEqual([role(2026), role(2020, 2018)])
   expect(afterChoices({ profile: { ...profile, ...once }, career: null }, choices)).toEqual(once)
+})
+
+test('a saved job is unchanged if I am not asked about it, and without a file there is none', () => {
+  const [work, education, reader, recipes] = CAREER.stations as [Station, Station, Station, Station]
+  const newer = { ...work, time: '03/2021 – heute' }
+  const choices = choicesOf(draftOf({ career: { career: CAREER, new: [newer], gone: [work, recipes], left_out: [] } }), BOTH)
+  expect(unchangedStations(CAREER, choices)).toEqual([education, reader])
+  // Another window has saved the new form meanwhile.
+  expect(unchangedStations({ stations: [newer, education] }, choices)).toEqual([education])
+  expect(unchangedStations(null, choices)).toEqual([])
 })
 
 test('the limits count for all that is saved afterwards', () => {

@@ -84,6 +84,13 @@ export function afterChoices({ profile, career }: SavedData, choices: Choice[]):
   }
 }
 
+/**
+ * The jobs and projects that you have saved already and are not asked about. The page names them,
+ * or it would look as if the interview asks only about the new ones.
+ */
+export const unchangedStations = (saved: Career | null, choices: Choice[]): Station[] =>
+  (saved?.stations ?? []).filter(station => !choices.some(({ entry, old }) => isEqual(entry, station) || (old && isEqual(old, station))))
+
 /** Why the API would not take it, or ''. */
 export function whyNotSaved(lists: Partial<Lists> & Pick<Lists, 'search_terms'>, city: string): string {
   if (!lists.search_terms.length) return 'The search needs at least one job title.'

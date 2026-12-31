@@ -4,7 +4,7 @@ import { useEventListener } from '@vueuse/core'
 /** A new CV: choose the file, check what the AI may see, and choose what to take from its answer. */
 definePageMeta({ hasNoBar: true })
 const { setup, incomplete } = useSetup()
-const { pieces, draft, choices, lists, knownCity, typedCity, whyNot, waiting, problem, loadSaved, read, send, save, drop } = useCv()
+const { pieces, draft, choices, unchanged, lists, knownCity, typedCity, whyNot, waiting, problem, loadSaved, read, send, save, drop } = useCv()
 const { saved, isChanged } = useMyData()
 const tellSaved = useSavedMessage()
 
@@ -96,8 +96,8 @@ useEventListener(document, ['dragover', 'drop'], event => event.preventDefault()
       </label>
       <DataCvText v-else-if="step === 'text' && pieces" v-model="pieces" :locked="waiting === 'ai'" :class="waiting === 'ai' && 'opacity-55'" />
       <template v-else>
-        <DataChoose v-if="choices.length" :choices="choices" :terms="lists.search_terms.length" />
-        <p v-else class="text-lg">There is nothing new in this CV. Your data stays as it is.</p>
+        <p v-if="!choices.length" class="mb-9 text-lg">There is nothing new in this CV. Your data stays as it is.</p>
+        <DataChoose :choices="choices" :unchanged="unchanged" :terms="lists.search_terms.length" />
         <UFormField v-if="choices.length && !knownCity" label="In which city do you search?" class="mt-9 max-w-100"><UInput v-model="typedCity" maxlength="60" class="w-full" /></UFormField>
         <details v-if="leftOut.length" class="mt-9 text-soft">
           <summary class="w-fit cursor-pointer">{{ leftOut.length === 1 ? '1 entry' : `${leftOut.length} entries` }} of the AI left out</summary>

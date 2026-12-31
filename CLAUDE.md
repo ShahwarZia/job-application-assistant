@@ -86,6 +86,7 @@ Status: Home shows the found jobs and my letters in four columns, and I start le
 - Without my address, the API can't hide it in the CV. So the page asks for that first.
 - The choices go into the files as they are at "Save", and not as they were when the AI answered. So an entry that I have added meanwhile stays and doesn't come in twice, and the limits count for all of it (`chosen()`).
 - New entries have a tick, and those that only my old data has too. So "Save" without a look loses no entry. The exception is a new entry that takes the place of an old one: the page shows which lines are lost.
+- Under "For the interview", one line names the saved jobs and projects that haven't changed (`unchangedStations()`). Otherwise it looks as if the interview asks only about the new ones.
 - A save here drops my unsaved changes on My data, or they would overwrite the new CV. The page says so above "Save".
 - The profile and the career are two files and two requests. If the second one fails, "Save" again is safe, because the same choices twice change nothing.
 
