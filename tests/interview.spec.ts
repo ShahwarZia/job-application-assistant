@@ -119,13 +119,16 @@ test('if the API refuses my answer, the reason is there, my text stays, and no c
   await field(page, 'Who are you?').fill('Erika, 030 23125042')
   await field(page, 'Who are you?').blur()
   await expect(page.getByRole('alert')).toContainText('Your answer holds your contact details (phone)')
+  // The click tries to save again. Without its answer, `refusal` could be gone too early, and the topic would really be skipped.
+  const refused = page.waitForResponse(response => response.status() === 409)
   await button(page, 'Skip this topic').click() // not with an answer that isn't saved
+  await refused
   await expect(field(page, 'Who are you?')).toHaveValue('Erika, 030 23125042')
   server.refusal = ''
   await field(page, 'Who are you?').fill('A developer')
   await field(page, 'Who are you?').blur()
   await expect(page.getByRole('alert')).toHaveCount(0)
-  expect(saved(server, 'a')).toEqual(['A developer', ''])
+  await expect.poll(() => saved(server, 'a')).toEqual(['A developer', ''])
   expect(logs.join()).not.toMatch(/Erika|23125042|developer/)
 })
 
