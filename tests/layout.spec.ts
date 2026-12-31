@@ -87,3 +87,34 @@ test('the mouse wheel scrolls on while the mouse is over a field', async ({ page
     await expect.poll(async () => (await field.boundingBox())!.y).toBe(before - 100)
   }
 })
+
+test('no page has the shade of the menu', async ({ page }) => {
+  await answerAll(page)
+  /** The shades along the right edge of the menu, from the top to the bottom. */
+  const shades = () => page.evaluate(() => {
+    const shadeOf = (part: Element | null): string => {
+      const shade = part ? getComputedStyle(part).backgroundColor : ''
+      return part && shade === 'rgba(0, 0, 0, 0)' ? shadeOf(part.parentElement) : shade
+    }
+    const menu = [...document.querySelectorAll('nav')].find(nav => nav.checkVisibility())!
+    const { right } = menu.getBoundingClientRect()
+    return { menu: shadeOf(menu), page: [2, innerHeight / 2, innerHeight - 2].map(y => shadeOf(document.elementFromPoint(right + 2, y))) }
+  })
+  for (const path of ['/', '/jobs', '/letters', '/letters/1', '/letters/gone', '/data', '/data/cv', '/data/contact', '/data/facts', '/data/interview']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Starting ...')
+    const { menu, page: shown } = await shades()
+    expect(shown, path).not.toContain(menu)
+  }
+
+  await answerInterview(page, [])
+  await page.goto('/data/interview')
+  await expect(page.getByRole('button', { name: 'Prepare my questions' })).toBeVisible()
+  let now = await shades()
+  expect(now.page).not.toContain(now.menu)
+  await answerSetup(page, { profile: 'missing', me: 'missing' })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Three steps, then your first jobs' })).toBeVisible()
+  now = await shades()
+  expect(now.page).not.toContain(now.menu)
+})

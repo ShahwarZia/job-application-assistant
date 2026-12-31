@@ -16,7 +16,7 @@ const bands = computed(() => (['writing', 'you', 'approved'] as const)
 <template>
   <StartingPage v-if="!setup" />
   <div v-else class="flex flex-1 flex-col">
-    <header class="flex flex-col gap-4 px-5 pt-4.5 pb-6 desk:flex-row desk:items-end desk:justify-between desk:px-5.5 desk:pt-11 desk:pb-8">
+    <header class="flex flex-col gap-4 px-5 pt-4.5 pb-6 desk:bg-found desk:flex-row desk:items-end desk:justify-between desk:px-5.5 desk:pt-11 desk:pb-8">
       <PageTitle class="-ml-0.5">Letters</PageTitle>
       <input
         v-if="hasSearch" v-model="wanted" type="search" aria-label="Find a company or a job" placeholder="Find a company or a job"
