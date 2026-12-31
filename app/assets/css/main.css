@@ -39,11 +39,11 @@
   --color-sheet-line: #a7afa3;
   --color-sheet-mark: #6f7b69;
   --color-ad: #f3f6f1; /* the small page of a job ad, so it looks different from a letter */
-  --color-stack-back: #c3cdbd;
-  --color-stack-middle: #cbd4c6;
-  --color-stack-front: #d4dccf;
-  --color-stack-title: #a9b5a2;
-  --color-stack-text: #b9c4b3;
+  --color-stack-back: #b6c4ae;
+  --color-stack-middle: #becbb7;
+  --color-stack-front: #c7d3c0;
+  --color-stack-title: #9cac93;
+  --color-stack-text: #acbba4;
 
   /* The green pencil: what the app marks, and what you can press. */
   --color-pencil-50: #eef7f1;
