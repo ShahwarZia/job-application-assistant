@@ -278,3 +278,20 @@ test('on a phone, the two buttons are below each other and as wide as the card',
   }
   else expect(drop.y).toBe(write.y)
 })
+
+test('a click anywhere in a narrow column opens it, but its button does only its own job', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no narrow column')
+  await answerJobs(page, jobs(2))
+  const server = await answerLetters(page, [letter('8', { kind: 'review' }), letter('9', { kind: 'exported' })])
+  await page.goto('/')
+  for (const name of ['Being written', 'Approved', 'Found', 'Needs you']) {
+    const { width, height } = (await column(page, name).boundingBox())!
+    await column(page, name).click({ position: { x: width / 2, y: height - 10 } }) // far below its content
+    await expect(head(page, name)).toHaveAttribute('aria-expanded', 'true')
+  }
+  await column(page, 'Approved').getByRole('img', { name: 'The approved letter' }).click()
+  await expect(head(page, 'Approved')).toHaveAttribute('aria-expanded', 'true')
+  await column(page, 'Found').getByRole('button', { name: 'Write letter' }).click()
+  await expect.poll(() => server.letters.length).toBe(3)
+  await expect(head(page, 'Approved')).toHaveAttribute('aria-expanded', 'true')
+})
