@@ -63,10 +63,10 @@ export function edited(old: Letter, { recipient, subject, text }: Partial<Decisi
  * Answers all questions about letters. Change `letters` during a test, as the API would do it.
  * `asked` holds the paths, so a test sees what the page has asked for. With `refusal`, no
  * letter starts, is sent back or approved, and it is the reason. `decisions` holds what the page has sent, also if it was
- * refused, because another window was faster.
+ * refused, because another window was faster. `problemsNow` are the paragraphs with their new marks after one approval that stops.
  */
 export async function answerLetters(page: Page, letters: Letter[]) {
-  const server = { letters, isDown: false, refusal: '', asked: [] as string[], decisions: [] as Decision[] }
+  const server = { letters, isDown: false, refusal: '', problemsNow: undefined as Letter['paragraphs'] | undefined, asked: [] as string[], decisions: [] as Decision[] }
   /** A started letter is written, or it waits for the others. */
   const start = (runId: string) => {
     const before = server.letters.filter(one => ['writing', 'queued'].includes(one.state.kind)).length
@@ -84,6 +84,13 @@ export async function answerLetters(page: Page, letters: Letter[]) {
         const old = server.letters.find(one => path === `/letters/${one.run_id}/decision`)!
         server.decisions.push(decision)
         if (decision.etag !== old.etag) return route.fulfill({ status: 409, json: { detail: 'the letter has changed since you have seen it' } })
+        // As after a corrected fact: the text is the same, so the etag too, but there is a new problem.
+        if (decision.action === 'approve' && server.problemsNow) {
+          const { problemsNow } = server
+          server.problemsNow = undefined
+          server.letters = server.letters.map(one => one === old ? { ...old, paragraphs: problemsNow } : one)
+          return route.fulfill({ status: 409, json: { detail: 'version 1 was not exported, because your facts have changed, and the check found a new problem. Read it, then approve it again' } })
+        }
         if (decision.action !== 'edit' && server.refusal) return route.fulfill({ status: 409, json: { detail: server.refusal } })
         const now = decision.action === 'edit' ? edited(old, decision) : { ...old, state: decision.action === 'approve' ? { kind: 'exported' as const } : writing() }
         server.letters = server.letters.map(one => one === old ? now : one)

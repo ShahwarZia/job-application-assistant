@@ -1,6 +1,11 @@
 <script setup lang="ts">
-/** What the AI has found in your CV. A tick means that it is in your data afterwards. */
-const { choices, terms } = defineProps<{ choices: Choice[], terms: number }>() // terms: how many job titles you have then
+import type { Station } from '~/types'
+
+/**
+ * What the AI has found in your CV. A tick means that it is in your data afterwards. `unchanged`
+ * are your saved jobs without a change, and `terms` is how many job titles you have afterwards.
+ */
+const { choices, unchanged, terms } = defineProps<{ choices: Choice[], unchanged: Station[], terms: number }>()
 
 const TITLES: Record<ListName, string> = {
   search_terms: 'Job titles to search for', skills: 'Skills', stations: 'For the interview',
@@ -10,16 +15,18 @@ const SHORT: ListName[] = ['search_terms', 'skills'] // one word each, so they s
 const groups = computed(() => LISTS.map((list) => {
   const mine = choices.filter(choice => choice.list === list)
   const parts = [mine.filter(choice => !choice.isGone), mine.filter(choice => choice.isGone)].filter(part => part.length)
-  const note = list === 'stations' ? 'The interview asks you about these. Your answers become the facts for your letters.' : list === 'search_terms' ? searchNote(terms) : ''
-  return { list, parts, note, isShort: SHORT.includes(list) }
-}).filter(({ parts }) => parts.length))
+  const known = list === 'stations' ? [...new Set(unchanged.map(stationName))].join(', ') : ''
+  const note = !parts.length ? '' : list === 'stations' ? 'The interview asks you about these. Your answers become the facts for your letters.' : list === 'search_terms' ? searchNote(terms) : ''
+  return { list, parts, note, known, isShort: SHORT.includes(list) }
+}).filter(({ parts, known }) => parts.length || known))
 </script>
 
 <template>
   <div class="flex flex-col gap-9">
-    <section v-for="{ list, parts, note, isShort } in groups" :key="list" :aria-label="TITLES[list]">
+    <section v-for="{ list, parts, note, known, isShort } in groups" :key="list" :aria-label="TITLES[list]">
       <h2 class="font-display text-[30px]/none font-extrabold desk:text-[36px]/none">{{ TITLES[list] }}</h2>
       <p v-if="note" class="mt-3 text-soft">{{ note }}</p>
+      <p v-if="known" class="mt-3 wrap-anywhere">Already in your data and not changed: <span lang="de">{{ known }}</span>.</p>
       <template v-for="part in parts" :key="Boolean(part[0]?.isGone)">
         <p v-if="part[0]?.isGone" class="mt-5">Not in your new CV. Keep it?</p>
         <ul class="mt-3.5" :class="isShort ? 'flex flex-wrap gap-2' : 'flex flex-col gap-px'">

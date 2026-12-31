@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { answerJobs, job } from './answers'
-import { answerData, CAREER, drag, draftOf, ERIKA, PROFILE } from './data'
+import { answerData, answerFacts, answerInterview, CAREER, drag, draftOf, ERIKA, PROFILE, topic } from './data'
 import { answerSetup } from './setup'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -171,6 +171,30 @@ test('without any file, the page leads to the contact and the CV', async ({ page
   await expect(page.getByRole('link', { name: 'Read your CV' })).toHaveAttribute('href', '/data/cv')
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Your skills in order' })).toHaveCount(0)
+})
+
+test('My data says how many facts and open topics I have, and leads to both', async ({ page }) => {
+  const my = await answerFacts(page, [{ id: 'F1', text: 'Ich lerne gern.', place: { kind: 'about_me', employer: '' } }], CAREER)
+  const interview = await answerInterview(page, [topic('a', ['Who are you?']), topic('b', ['Who uses it?'], { state: 'skipped' })])
+  await openData(page)
+  const facts = page.getByRole('region', { name: 'Your facts' })
+  await expect(facts).toContainText('1 fact. A letter says only what stands there. The interview has 1 open topic.')
+  await expect(facts.getByRole('link', { name: 'Go on with the interview' })).toHaveAttribute('href', '/data/interview')
+  await expect(facts.getByRole('link', { name: 'Change facts' })).toHaveAttribute('href', '/data/facts')
+  my.facts = []
+  interview.topics = []
+  await page.reload()
+  await expect(facts.getByRole('link', { name: 'Start the interview' })).toBeVisible()
+  await expect(facts.getByRole('link', { name: 'Write a fact' })).toBeVisible()
+})
+
+test('if my facts can\'t be read, My data gives the reason and no number', async ({ page }) => {
+  await answerInterview(page, [])
+  await page.route('**/api/facts', route => route.fulfill({ status: 409, json: { detail: 'your me.toml is broken, the terminal says why' } }))
+  await openData(page)
+  const facts = page.getByRole('region', { name: 'Your facts' })
+  await expect(facts.getByRole('alert')).toHaveText('Your me.toml is broken, the terminal says why.')
+  await expect(facts.getByRole('link', { name: /fact/ })).toHaveCount(0)
 })
 
 test('with a mouse, I drag a skill to the front', async ({ page, isMobile }) => {

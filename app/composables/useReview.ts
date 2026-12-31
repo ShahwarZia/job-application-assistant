@@ -17,6 +17,7 @@ export function useReview(runId: string) {
   const { setup } = useSetup()
   const { letters, texts, loadLetter, decideLetter, deleteLetter } = useLetters()
   const toast = useToast()
+  const tellLost = useLostText()
   const afterPress = useAfterPress()
 
   /**
@@ -136,11 +137,7 @@ export function useReview(runId: string) {
     toast.remove(FAILED)
     const mine = unsavedText(fields.value, seen)
     if (!mine) return toast.add({ title, description: problem, duration: 0 })
-    toast.add({
-      title: 'This is not saved', description: mine, duration: 0,
-      ui: { description: 'max-h-60 overflow-y-auto whitespace-pre-line select-text' },
-      actions: [{ label: 'Copy it', size: 'lg', variant: 'link', class: 'px-0 text-pencil-200 hover:text-paper active:text-paper', closeOnClick: false, onClick: () => { navigator.clipboard.writeText(mine) } }],
-    })
+    tellLost(mine)
   }
 
   /** Saves what is in the fields, and gives them the marks of the check. False if it didn't work. */

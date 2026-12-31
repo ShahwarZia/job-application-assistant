@@ -211,3 +211,11 @@ test('on a phone, the button stands above "Send this text"', async ({ page, isMo
   await hideIt(page).tap()
   await expect(page.getByRole('button', { name: /^Hidden: Karl/ })).toBeVisible()
 })
+
+test('the text of the CV goes down to the edge of the window, beside the bar', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone the bar lies below the text')
+  await answerCv(page, [{ text: 'Vue 3\n'.repeat(100), hidden: false }])
+  await openText(page)
+  const box = (await page.locator('section').filter({ has: paper(page) }).boundingBox())!
+  expect(box.y + box.height).toBe(page.viewportSize()!.height)
+})

@@ -4,11 +4,20 @@ const { setup } = useSetup()
 const { saved, mine, contact, saving, isChanged, undo, loadProfile, loadContact, save } = useMyData()
 const { pieces } = useCv()
 const tellSaved = useSavedMessage()
+const { facts, load: loadFacts } = useFacts()
+const { interview, topics, load: loadInterview } = useInterview()
+const left = computed(() => topics.value.filter(topic => topic.state === 'open').length)
+const factsProblem = ref<string>() // undefined until both have answered
+
+async function loadFactsToo() {
+  [factsProblem.value] = await Promise.all([loadFacts(), loadInterview()])
+}
 
 const problem = ref('')
 watch(setup, async (ready) => {
   if (!ready) return
   loadContact()
+  loadFactsToo()
   problem.value = await loadProfile()
 }, { immediate: true })
 
@@ -32,7 +41,7 @@ const H2 = 'mb-3.5 font-display text-[30px]/none font-extrabold desk:text-[36px]
 <template>
   <StartingPage v-if="!setup" />
   <div v-else class="flex flex-1 flex-col bg-found max-desk:mt-3.5 desk:grid desk:h-dvh desk:flex-none desk:grid-cols-[minmax(0,1fr)_clamp(22rem,32%,30rem)]">
-    <div class="flex flex-col desk:overflow-y-auto">
+    <div class="flex flex-col desk:scroll-column">
       <div class="flex-1 px-5 pt-4.5 pb-10 desk:px-5.5 desk:pt-11">
         <PageTitle class="-ml-0.5">My data</PageTitle>
         <p v-if="problem" role="alert" class="mt-7 font-bold">{{ problem }}</p>
@@ -67,7 +76,7 @@ const H2 = 'mb-3.5 font-display text-[30px]/none font-extrabold desk:text-[36px]
         <UButton color="neutral" variant="outline" :disabled="saving" @click="undo">Undo all changes</UButton>
       </div>
     </div>
-    <aside class="flex flex-col gap-10 bg-writing px-5 pt-7 pb-26 desk:overflow-y-auto desk:px-6.5 desk:pt-12 desk:pb-8">
+    <aside class="flex flex-col gap-10 bg-writing px-5 pt-7 pb-26 desk:scroll-column desk:px-6.5 desk:pt-12 desk:pb-8">
       <section aria-label="Name and address">
         <h2 :class="H2">Name and address</h2>
         <address v-if="contact" class="bg-paper px-6 py-5.5 font-letter text-letter not-italic wrap-anywhere">
@@ -80,6 +89,21 @@ const H2 = 'mb-3.5 font-display text-[30px]/none font-extrabold desk:text-[36px]
         <h2 :class="H2">Your CV</h2>
         <p class="mb-4 text-soft">{{ setup.profile === 'missing' ? 'The app finds your skills and jobs in it. You check every entry.' : 'You have a new one? You see what is new in it and choose what to take.' }}</p>
         <UButton to="/data/cv" color="neutral" variant="outline" size="lg">{{ pieces ? 'Go on with your CV' : setup.profile === 'missing' ? 'Read your CV' : 'Read a new CV' }}</UButton>
+      </section>
+      <section aria-label="Your facts">
+        <h2 :class="H2">Your facts</h2>
+        <!-- Not before the answers, or the buttons would change their names right under your finger. -->
+        <template v-if="factsProblem !== undefined || (facts && interview)">
+          <p v-if="factsProblem" role="alert" class="mb-4 font-bold">{{ factsProblem }}</p>
+          <p v-else class="mb-4 text-soft">
+            {{ facts?.length ? `${facts.length} ${facts.length === 1 ? 'fact' : 'facts'}. A letter says only what stands there.` : 'A letter says only what is a fact. The interview makes facts of your answers.' }}
+            <template v-if="left">The interview has {{ left }} open {{ left === 1 ? 'topic' : 'topics' }}.</template>
+          </p>
+          <div class="flex flex-wrap gap-2.5">
+            <UButton to="/data/interview" color="neutral" variant="outline" size="lg">{{ wayToInterview(topics) }}</UButton>
+            <UButton v-if="facts" to="/data/facts" color="neutral" variant="outline" size="lg">{{ facts.length ? 'Change facts' : 'Write a fact' }}</UButton>
+          </div>
+        </template>
       </section>
     </aside>
   </div>

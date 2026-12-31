@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { Letter } from '../app/types'
+import type { Letter, Topic } from '../app/types'
 import { cards, column, head } from './board'
 import { CAREER, drag, ERIKA, PROFILE } from './data'
 
@@ -70,6 +70,76 @@ test('the skill that I drag to the front is the first one on Home and Jobs, with
   await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
   await page.reload()
   await expect(badges()).toHaveText(['Playwright', 'Vue 3', 'TypeScript'])
+})
+
+test('I add a fact, give it another place and delete it, and my other facts stay', async ({ page, request }) => {
+  const facts = async () => (await (await request.get('/api/facts')).json()) as { text: string, place: { kind: string } }[]
+  const before = await facts()
+  const mine = { old: 'Ich lerne gern neue Sprachen.', new: 'Ich lerne gern neue Programmiersprachen.' }
+  await page.goto('/data/facts')
+  await page.getByRole('region', { name: 'About you' }).getByRole('button', { name: 'Add a fact' }).click()
+  const field = page.getByRole('textbox', { name: 'A fact about you' })
+  await field.fill(`${mine.old} Tel. ${ERIKA.phone}`)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('alert')).toContainText('Your fact holds your contact details (phone)')
+  await field.fill(mine.old)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: `Change: ${mine.old}` }).click()
+  await field.fill(mine.new)
+  await page.getByRole('combobox', { name: 'Where it belongs' }).click()
+  await page.getByRole('option', { name: 'Education' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.reload()
+  await page.getByRole('region', { name: 'Education' }).getByRole('button', { name: `Change: ${mine.new}` }).click()
+  expect((await facts()).filter(fact => fact.text === mine.new).map(fact => fact.place.kind)).toEqual(['education'])
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('button', { name: `Change: ${mine.new}` })).toHaveCount(0)
+  expect(await facts()).toEqual(before)
+})
+
+test('my answer in the interview is still there after a reload, and a skipped topic comes back', async ({ page }) => {
+  await page.goto('/data/interview')
+  await page.getByRole('list', { name: 'Topics' }).getByRole('button', { name: 'Rezepte-App' }).click()
+  await expect(page.getByRole('heading', { name: 'Rezepte-App', level: 1 })).toBeVisible()
+  const field = page.getByRole('textbox').first()
+  const before = await field.inputValue()
+  const saved = page.waitForResponse('**/answers')
+  await field.fill('for my family, and for friends')
+  expect((await saved).status()).toBe(200)
+  await page.reload()
+  await expect(field).toHaveValue('for my family, and for friends')
+  await field.fill(before)
+  await page.getByRole('button', { name: 'Skip this topic' }).click()
+  await expect(page.getByRole('heading', { name: 'Your skills', level: 1 })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('button', { name: 'Bring it back' }).click()
+  await expect(field).toHaveValue(before)
+})
+
+test('the sentences of the interview become facts, but not the one with a mark', async ({ page, request }) => {
+  const facts = async () => (await (await request.get('/api/facts')).json()) as { id: string, text: string }[]
+  // Open and answered, also if an earlier run has finished it already.
+  const { topics } = await (await request.get('/api/interview')).json() as { topics: Topic[] }
+  const topic = `/api/interview/topics/${topics.find(one => one.station?.kind === 'work')!.id}`
+  await request.post(`${topic}/skip`, { data: { skipped: false } })
+  await request.put(`${topic}/answers`, { data: { answers: ['', ''] } }) // the sentences of an earlier run go with their answers
+  await request.put(`${topic}/answers`, { data: { answers: ['before they had paper and an excel list, now everybody sees all appointments at once', 'first week we programmed together, then small tasks and i looked at the code every day'] } })
+  const before = await facts()
+  await page.goto('/data/interview')
+  await page.getByRole('list', { name: 'Topics' }).getByRole('button', { name: 'Muster Praxissoftware GmbH' }).click()
+  await page.getByRole('button', { name: 'Make sentences' }).click()
+  const sentences = page.getByRole('list', { name: 'Sentences' }).getByRole('listitem')
+  await expect(sentences).toHaveCount(3)
+  await expect(sentences.filter({ hasText: 'Is it true?' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Save 2 facts' }).click()
+  await expect(page.getByRole('region', { name: /^Notifications/ })).toContainText('2 facts saved')
+  await page.locator('main').getByRole('link', { name: 'My data' }).click()
+  const now = await facts()
+  expect(now).toHaveLength(before.length + 2)
+  expect(now.map(fact => fact.text).join()).not.toContain('30 Minuten')
+  // The other tests need her facts as they were.
+  for (const { id } of now.filter(fact => !before.some(old => old.id === fact.id))) await request.delete(`/api/facts/${id}`)
 })
 
 test('Home shows the found jobs, with my skills in the ad', async ({ page }) => {
@@ -236,8 +306,9 @@ test('the review shows the facts behind a letter, and what no fact shows', async
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(text.locator('.pencil-wave')).toHaveText(['2014', '60.000'])
   await expect(text.getByText('"2014" is in none of your facts. Please check it', { exact: true })).toBeVisible()
+  await text.getByRole('textbox', { name: `Paragraph ${paragraphs.findIndex(one => one.text.includes('2021')) + 1}`, exact: true }).hover()
   await expect(text.getByText('Von 2021 bis 2026 habe ich als Softwareentwicklerin')).toBeVisible() // to compare the two
-  await expect(text.getByText('Typed by you', { exact: true })).toHaveCount(2)
+  await expect(text.getByRole('button', { name: 'Typed by you' })).toHaveCount(2)
 })
 
 test('a wrong year gets a wave and a reason, and "Undo" makes everything as before', async ({ page, request }) => {
@@ -321,7 +392,7 @@ test('the new letter comes by itself, has my own sentence in it, and I can go ba
   await expect(mine).not.toBeEditable()
   const back = page.getByRole('button', { name: 'Back to the letter before' })
   await expect(back).toBeVisible({ timeout: 40_000 })
-  await expect(page.getByText('Typed by you').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Typed by you' }).first()).toBeVisible()
   const written: Letter = await (await request.get(`/api/letters/${run_id}`)).json()
   expect(written.text).toContain('Mein Gehaltswunsch ist 60.000 Euro.')
   expect(written.paragraphs.map(one => one.text)).not.toContain(text)

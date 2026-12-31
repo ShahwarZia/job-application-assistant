@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerFacts, answerInterview, CAREER, topic } from './data'
 import { answerSetup } from './setup'
 
 test('"Starting ..." is there until the API answers', async ({ page }) => {
@@ -55,14 +56,40 @@ test('with me.toml, steps 1 and 3 are done and the CV is open', async ({ page })
 
 test('my name and address alone are not enough for the interview', async ({ page }) => {
   const setup = await answerSetup(page, { me: 'missing' })
+  const interview = await answerInterview(page, [])
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Contact (done)' })).toBeVisible()
   const open = page.locator('[aria-current=step]')
   await expect(open).toContainText('Interview')
-  await expect(open).toContainText('the terminal says what is missing.')
+  await expect(open.getByRole('link', { name: 'Start the interview' })).toHaveAttribute('href', '/data/interview')
+  interview.topics = [topic('a', ['Who are you?'])]
+  await page.reload()
+  await expect(open.getByRole('link', { name: 'Go on' })).toBeVisible()
   setup.me = 'broken' // a mistake in one of the facts
   await page.reload()
-  await expect(open).toContainText('the terminal says what is broken.')
+  await expect(open).toContainText('Your me.toml is broken. The terminal says why.')
+  await expect(open.getByRole('link')).toHaveCount(0) // the interview couldn't save a fact
+})
+
+test('the interview ends the first start, and without a fact it never sends me in a circle', async ({ page }) => {
+  const setup = await answerSetup(page, { me: 'missing' })
+  const my = await answerFacts(page, [], CAREER)
+  await answerInterview(page, [topic('a', ['Who are you?'])])
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Go on' }).click()
+  await page.getByRole('button', { name: 'Skip this topic' }).click()
+  await expect(page.getByText('You have no fact yet')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'See the jobs' })).toHaveCount(0) // Home would lead back to this page
+  await page.getByRole('link', { name: 'Write a fact' }).click()
+  await page.getByRole('button', { name: 'Add your first fact' }).click()
+  await page.getByRole('textbox', { name: 'A fact about you' }).fill('Ich lerne gern.')
+  setup.me = 'ok'
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(() => my.sent).toHaveLength(1)
+  await page.goto('/data/interview')
+  await expect(page.getByText('You have 1 fact for your letters.')).toBeVisible()
+  await page.getByRole('link', { name: 'See the jobs' }).click()
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
 })
 
 test('if only the settings for the model are missing, no step is open', async ({ page }) => {

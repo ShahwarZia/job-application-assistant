@@ -15,6 +15,7 @@ export default defineNuxtConfig({
   icon: { provider: 'none' },
   // The demo, on purpose: if a setting is missing, the page shows the fictional person and
   // never your real letters. Only scripts/serve.mjs sets the address of your own API.
-  runtimeConfig: { apiUrl: 'http://127.0.0.1:8001' },
+  // `extraHost` is one more name for the app, from NUXT_EXTRA_HOST. See server/middleware/host.ts.
+  runtimeConfig: { apiUrl: 'http://127.0.0.1:8001', extraHost: '' },
   telemetry: false,
 })
